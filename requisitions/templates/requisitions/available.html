@@ -1,0 +1,19 @@
+{% extends 'inventory/base.html' %}
+{% block title %}Available stock · IIT Bhilai{% endblock %}
+{% block content %}
+<div class="heading"><div><p class="eyebrow">EXPLORE YOUR LABS</p><h1>Available items</h1><p class="muted">Find what you need, across every department.</p></div><div class="actions"><a class="button secondary" href="{% url 'new_request' %}">Custom request</a><a class="button" href="{% url 'view_cart' %}"><svg class="icon" aria-hidden="true"><use href="#icon-cart"/></svg>Cart ({{ requester_cart_count }})</a></div></div>
+<div class="callout">Add items to your cart and request them together, or use <b>Request now</b> for one item. All quantities are individual pieces or units. Every item type has one common barcode, with stock kept per department. Requests and carts do not reserve stock; staff check availability again before issue.</div>
+<div class="catalog-toolbar"><form class="search" data-async method="get"><input name="q" aria-label="Search available items" value="{{ q }}" placeholder="Search items, categories, or departments"><button>Search</button></form><span class="catalog-results">{{ page.paginator.count }} item{{ page.paginator.count|pluralize }}</span></div>
+<section class="product-grid" aria-label="Lab inventory">
+{% for item in page %}
+<article class="product-card{% if not item.requestable %} out-of-stock{% endif %}">
+  <div class="product-top"><span class="product-symbol"><svg class="icon" aria-hidden="true"><use href="#icon-box"/></svg></span><span class="product-kind">{{ item.get_stock_type_display }}</span></div>
+  <h2>{{ item.name }}</h2><div class="product-category">{{ item.category.name|default:'Lab essentials' }}</div>
+  <div class="product-meta"><span class="mono">{{ item.barcode }}</span><span>{{ item.department.code|default:'Lab store' }}</span></div>
+  <div class="product-stock"><span>{{ item.stock_quantity }} {{ item.stock_unit }} available</span>{% include 'requisitions/stock_badge.html' %}</div>
+  <form class="item-request-actions" data-async data-keep-content method="post" action="{% url 'cart_add' item.pk %}">{% csrf_token %}{{ item.action_form.token }}<div><label for="{{ item.action_form.quantity.id_for_label }}">Quantity (units)</label>{{ item.action_form.quantity }}</div><div class="actions"><button type="submit" class="secondary" {% if not item.requestable %}disabled{% endif %}>Add to cart</button><button type="submit" formaction="{% url 'request_now' item.pk %}" {% if not item.requestable %}disabled{% endif %}>Request now</button></div></form>
+</article>
+{% empty %}<div class="product-empty"><h2>No items found</h2><p>Try another search or check back when new stock arrives.</p></div>{% endfor %}
+</section>
+{% include 'inventory/pagination.html' %}
+{% endblock %}

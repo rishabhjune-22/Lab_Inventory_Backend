@@ -1,0 +1,6 @@
+{% extends 'inventory/base.html' %}
+{% block title %}Create department · Superadmin{% endblock %}
+{% block content %}<div class="narrow">
+<p class="eyebrow">SUPERADMIN / DEPARTMENTS</p><h1>Create department</h1><p class="muted">This department will appear in staff signup and department assignment, and in the inventory catalog.</p>
+<section class="panel form-panel"><form method="post">{% csrf_token %}{{ form.as_p }}<button type="submit">Create department</button><a class="cancel" href="{% url 'superadmin' %}">Cancel</a></form></section>
+</div>{% endblock %}

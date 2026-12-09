@@ -1,0 +1,27 @@
+{% extends 'inventory/base.html' %}
+{% block title %}Superadmin · IIT Bhilai{% endblock %}
+{% block content %}
+<div class="heading"><div><p class="eyebrow">IIT BHILAI / ACCESS MANAGEMENT</p><h1>Superadmin panel</h1><p class="muted">Review staff account requests and manage departments.</p></div><a class="button" href="{% url 'superadmin_department' %}">+ Create department</a></div>
+<div class="stats">
+<article><span>Pending requests</span><strong>{{ counts.pending }}</strong><small>Waiting for your review</small></article>
+<article><span>Approved staff</span><strong>{{ counts.approved }}</strong><small>Approved signup accounts</small></article>
+<article><span>Rejected requests</span><strong>{{ counts.rejected }}</strong><small>Access remains disabled</small></article>
+<article><span>Departments</span><strong>{{ departments|length }}</strong><small>Available for staff selection</small></article>
+</div>
+{% include 'inventory/direct_issue.html' %}
+<h2>Staff applications</h2>
+<section class="panel">
+<form class="search" method="get"><input aria-label="Search staff applications" name="q" value="{{ q }}" placeholder="Search name, email, designation, or department"><select name="status" aria-label="Application status">{% for value,label in statuses %}<option value="{{ value }}" {% if status == value %}selected{% endif %}>{{ label }}</option>{% endfor %}<option value="all" {% if status == 'all' %}selected{% endif %}>All applications</option></select><button>Search</button></form>
+<div class="table-scroll"><table><thead><tr><th>Name / email</th><th>Department / designation</th><th>Requested (IST)</th><th>Status / review</th><th>Action</th></tr></thead><tbody>
+{% for profile in page %}<tr>
+<td><b>{{ profile.full_name }}</b><small>{{ profile.email }}</small></td><td>{{ profile.department.name }}<small>{{ profile.designation }}</small></td><td class="nowrap">{{ profile.requested_at|date:'d M Y, H:i' }}</td>
+<td><span class="badge {% if profile.status == 'pending' %}incomplete{% elif profile.status == 'rejected' %}damaged{% else %}available{% endif %}">{{ profile.get_status_display }}</span>{% if profile.reviewed_at %}<small>{{ profile.reviewed_by.get_full_name|default:profile.reviewed_by.username }} · {{ profile.reviewed_at|date:'d M Y, H:i' }}</small>{% endif %}{% if profile.review_notes %}<small>{{ profile.review_notes }}</small>{% endif %}</td>
+<td>{% if profile.status == 'pending' %}<form class="review-form" method="post" action="{% url 'superadmin_review' profile.pk %}">{% csrf_token %}<label class="sr-only" for="notes-{{ profile.pk }}">Review notes for {{ profile.full_name }}</label><textarea id="notes-{{ profile.pk }}" name="notes" maxlength="500" rows="2" placeholder="Optional review notes"></textarea><div class="actions"><button type="submit" name="decision" value="approve">Approve staff</button><button class="danger" type="submit" name="decision" value="reject">Reject</button></div></form>{% else %}<small>Reviewed</small>{% if profile.status == 'approved' and profile.user.is_staff and profile.user.is_active and not profile.user.is_superuser %}<a href="{% url 'staff_assignment' profile.user_id %}">Change department</a>{% endif %}{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="5" class="empty">No staff applications match this filter.</td></tr>{% endfor %}
+</tbody></table></div>{% include 'inventory/pagination.html' %}
+</section>
+<section class="panel spares"><div class="heading"><div><h2>Departments</h2><p class="muted">Created departments appear immediately in staff signup and department assignment.</p></div><a href="{% url 'superadmin_department' %}">+ Create department</a></div>
+<div class="table-scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Description</th><th></th></tr></thead><tbody>{% for department in departments %}<tr><td class="mono">{{ department.code }}</td><td>{{ department.name }}</td><td>{{ department.description|default:'—' }}</td><td><a href="{% url 'catalog_edit' 'department' department.pk %}">Edit</a></td></tr>{% empty %}<tr><td colspan="4" class="empty">Create the first department so staff can sign up.</td></tr>{% endfor %}</tbody></table></div></section>
+{% include 'accounts/education_catalog.html' %}
+{% if unassigned_staff %}<section class="panel spares"><h2>Existing staff accounts</h2><p class="muted">Superadmins can access all departments. Other accounts need a department assignment before they can access inventory.</p><div class="table-scroll"><table><thead><tr><th>Name / username</th><th>Email</th><th>Role</th></tr></thead><tbody>{% for account in unassigned_staff %}<tr><td>{{ account.get_full_name|default:account.username }}<small>{{ account.username }}</small></td><td>{{ account.email|default:'—' }}</td><td>{% if account.is_superuser %}Superadmin{% else %}Staff{% endif %}{% if not account.is_active %} · Inactive{% endif %}{% if not account.is_superuser and account.is_active %}<small><a href="{% url 'staff_assignment' account.pk %}">Assign department</a></small>{% endif %}</td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+{% endblock %}

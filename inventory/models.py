@@ -1,0 +1,154 @@
+from django.conf import settings
+from django.core.validators import RegexValidator
+from django.db import models
+from django.db.models import Q
+from django.db.models.functions import Lower
+from django.utils import timezone
+
+
+code_validator = RegexValidator(r'^[A-Z0-9_-]{2,15}$', 'Use 2–15 uppercase letters, digits, hyphens, or underscores.')
+
+
+class Department(models.Model):
+    name = models.CharField(max_length=120, unique=True)
+    code = models.CharField(max_length=15, unique=True, validators=[code_validator])
+    description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['code']
+
+    def __str__(self):
+        return f'{self.code} — {self.name}'
+
+
+class Category(models.Model):
+    name = models.CharField(max_length=120, unique=True)
+    code = models.CharField(max_length=15, unique=True, validators=[code_validator])
+    description = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ['name']
+
+    def __str__(self):
+        return self.name
+
+
+class Recipient(models.Model):
+    identifier = models.CharField(max_length=50, unique=True)
+    full_name = models.CharField(max_length=150)
+    email = models.EmailField(unique=True)
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT)
+
+    class Meta:
+        ordering = ['full_name']
+
+    def __str__(self):
+        return f'{self.identifier} — {self.full_name}'
+
+
+class ItemType(models.Model):
+    name = models.CharField(max_length=120)
+    key = models.CharField(max_length=150, unique=True)
+
+    @property
+    def barcode(self):
+        return f'TYP-{self.pk:06d}'
+
+    def __str__(self):
+        return self.name
+
+
+class Component(models.Model):
+    class StockType(models.TextChoices):
+        REUSABLE = 'reusable', 'Returnable units'
+        CONSUMABLE = 'consumable', 'Consumable (used up on issue)'
+
+    name = models.CharField(max_length=120)
+    item_type = models.ForeignKey(ItemType, null=True, blank=True, on_delete=models.PROTECT, related_name='department_stocks')
+    available = models.PositiveIntegerField(default=0)
+    blocked = models.PositiveIntegerField(default=0)
+    location = models.CharField(max_length=120, default='Lab store')
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT)
+    category = models.ForeignKey(Category, null=True, blank=True, on_delete=models.PROTECT)
+    description = models.TextField(blank=True)
+    stock_type = models.CharField(max_length=10, choices=StockType.choices, default=StockType.REUSABLE)
+    unit = models.CharField(max_length=30, default='pcs')
+    minimum_stock_level = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'department', condition=Q(department__isnull=False), name='component_name_per_department', violation_error_message='A component with this name already exists in this department (ignoring case).'),
+            models.UniqueConstraint(Lower('name'), condition=Q(department__isnull=True), name='unique_unassigned_component_name', violation_error_message='An unassigned component with this name already exists (ignoring case).'),
+            models.CheckConstraint(condition=Q(item_type__isnull=False), name='component_shared_barcode_required'),
+            models.UniqueConstraint(fields=['item_type', 'department'], condition=Q(department__isnull=False), name='one_type_balance_per_department'),
+            models.UniqueConstraint(fields=['item_type'], condition=Q(department__isnull=True), name='one_unassigned_type_balance'),
+        ]
+
+    @property
+    def barcode(self):
+        return self.item_type.barcode if self.item_type_id else ''
+
+    def save(self, *args, **kwargs):
+        if not self.item_type_id:
+            self.item_type, _ = ItemType.objects.get_or_create(key=' '.join(self.name.split()).casefold(), defaults={'name': self.name})
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'{self.name} ({self.department.code})' if self.department_id else self.name
+
+
+class Borrowing(models.Model):
+    component = models.ForeignKey(Component, on_delete=models.PROTECT, related_name='borrowings')
+    student_roll = models.CharField(max_length=50, db_index=True)
+    recipient = models.ForeignKey(Recipient, null=True, blank=True, on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField()
+    returned = models.PositiveIntegerField(default=0)
+    damaged = models.PositiveIntegerField(default=0)
+    missing = models.PositiveIntegerField(default=0)
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name='quantity_issues')
+    issued_at = models.DateTimeField(default=timezone.now)
+    due_date = models.DateField(null=True, blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='quantity_returns')
+    remarks = models.CharField(max_length=400, blank=True)
+
+    @property
+    def outstanding(self):
+        return self.quantity - self.returned - self.damaged - self.missing
+
+    class Meta:
+        ordering = ['-issued_at', '-pk']
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name='positive_borrowing_quantity'),
+            models.CheckConstraint(condition=Q(quantity__gte=models.F('returned') + models.F('damaged') + models.F('missing')), name='borrowing_accounted_limit'),
+            models.CheckConstraint(condition=Q(closed_at__isnull=True) | Q(quantity=models.F('returned') + models.F('damaged') + models.F('missing')), name='closed_borrowing_fully_accounted'),
+        ]
+
+
+class Operation(models.Model):
+    token = models.UUIDField(primary_key=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Event(models.Model):
+    ACTIONS = [
+        ('register', 'Registered'), ('issue', 'Issued'), ('return', 'Returned'),
+        ('consume', 'Consumable issued'), ('repair', 'Maintenance completed'), ('catalog', 'Catalog updated'),
+    ]
+    action = models.CharField(max_length=10, choices=ACTIONS)
+    component = models.ForeignKey(Component, on_delete=models.PROTECT)
+    borrowing = models.ForeignKey(Borrowing, null=True, blank=True, on_delete=models.PROTECT)
+    recipient = models.ForeignKey(Recipient, null=True, blank=True, on_delete=models.PROTECT)
+    student_roll = models.CharField(max_length=50, blank=True, db_index=True)
+    staff = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    quantity = models.PositiveIntegerField()
+    missing = models.PositiveIntegerField(default=0)
+    details = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def borrower(self):
+        return self.student_roll or (self.borrowing.student_roll if self.borrowing_id else '')
+
+    class Meta:
+        ordering = ['-created_at', '-pk']

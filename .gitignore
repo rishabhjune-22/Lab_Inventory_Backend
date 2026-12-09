@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+.env
+staticfiles/
+
+# Local state and credentials
+backups/
+.aws/
+.codex/
+.agents/
+.env.*
+*.log
+# Android app and original source archives (not included in this release)
+mobile/
+*.zip
+*.apk
+*.aab
+.gradle/
+# Generated barcode example
+BAG-0001.svg

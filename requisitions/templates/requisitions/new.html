@@ -1,0 +1,14 @@
+{% extends 'inventory/base.html' %}
+{% load static %}
+{% block title %}Create request · IIT Bhilai{% endblock %}
+{% block content %}<div class="narrow"><p class="eyebrow">REQUESTER / NEW REQUEST</p><h1>Request lab items</h1><p class="muted">Select item types from any department and enter the individual quantities needed. One LED is one piece; one keyboard is one unit.</p><section class="panel form-panel"><form data-async method="post">
+{% csrf_token %}{{ form.non_field_errors }}{{ form.token }}{{ form.token.errors }}
+{{ lines.management_form }}{{ lines.non_form_errors }}
+<div id="request-lines">{% for line in lines %}<fieldset class="request-line"><legend>Item {{ forloop.counter }}</legend>{{ line.as_p }}</fieldset>{% endfor %}</div>
+<button type="button" class="secondary" id="add-line">+ Add another item</button>
+<p class="muted request-help">Leave unused rows blank. Each shared barcode identifies an item type; quantity counts individual units. Requests do not reserve stock. Items from different departments are split into separate requests for each department.</p>
+<p>{{ form.notes.label_tag }}{{ form.notes }}{{ form.notes.errors }}</p><button type="submit">Submit request</button><a class="cancel" href="{% url 'requester_stock' %}">Cancel</a>
+</form></section></div>
+<template id="empty-request-line"><fieldset class="request-line"><legend>Additional item</legend>{{ lines.empty_form.as_p }}</fieldset></template>
+{% endblock %}
+{% block scripts %}<script src="{% static 'requisitions/request.js' %}" defer></script>{% endblock %}

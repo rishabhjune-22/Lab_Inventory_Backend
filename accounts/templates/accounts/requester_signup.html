@@ -1,0 +1,6 @@
+{% extends 'inventory/base.html' %}
+{% load static %}
+{% block title %}Requester signup · IIT Bhilai{% endblock %}
+{% block content %}<div class="narrow login"><p class="eyebrow">IIT BHILAI / REQUESTER ACCESS</p><h1>Create a requester account</h1><p class="muted">Select Course → Branch → Specialization, then register to request in-stock lab items. Your account is active immediately; no approval is needed.</p><section class="panel form-panel">{% if not has_departments %}<div class="callout" role="status">No branches / departments are available yet. Ask the superadmin to add your academic branch before signing up.</div>{% endif %}<form method="post">{% if not has_courses %}<div class="callout" role="status">No courses are available yet. Ask the superadmin to add a course before signing up.</div>{% endif %}{% csrf_token %}{{ form.as_p }}<button type="submit" {% if not has_departments or not has_courses %}disabled{% endif %}>Create account & continue</button></form></section><p class="muted">Already registered? <a href="{% url 'login' %}">Sign in</a> · Lab staff? <a href="{% url 'signup' %}">Request staff access</a></p></div>{% endblock %}
+
+{% block scripts %}{{ branch_options|json_script:"branch-options" }}{{ specialization_options|json_script:"specialization-options" }}<script src="{% static 'accounts/signup-options.js' %}" defer></script>{% endblock %}

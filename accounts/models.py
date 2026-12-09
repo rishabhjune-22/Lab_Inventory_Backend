@@ -1,0 +1,93 @@
+from django.conf import settings
+from django.db import models
+from django.db.models.functions import Lower
+from inventory.models import Department
+
+
+class StaffProfile(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending approval'
+        APPROVED = 'approved', 'Approved'
+        REJECTED = 'rejected', 'Rejected'
+
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='staff_profile')
+    full_name = models.CharField(max_length=150)
+    email = models.EmailField(max_length=150, unique=True)
+    department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='staff_profiles')
+    designation = models.CharField(max_length=120)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
+    requested_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='reviewed_staff_profiles')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_notes = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        ordering = ['-requested_at', '-pk']
+        constraints = [models.UniqueConstraint(Lower('email'), name='unique_staff_email_case_insensitive')]
+
+    def __str__(self):
+        return f'{self.full_name} ({self.get_status_display()})'
+
+
+class RequesterProfile(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='requester_profile')
+    recipient = models.OneToOneField('inventory.Recipient', on_delete=models.PROTECT, related_name='requester_profile')
+    full_name = models.CharField(max_length=150)
+    roll_number = models.CharField(max_length=50, unique=True)
+    branch = models.CharField(max_length=120)
+    branch_option = models.ForeignKey('AcademicBranch', null=True, blank=True, on_delete=models.PROTECT, related_name='requesters')
+    email = models.EmailField(max_length=150, unique=True)
+    course = models.CharField(max_length=100)
+    course_option = models.ForeignKey('Course', null=True, blank=True, on_delete=models.PROTECT, related_name='requesters')
+    specialization = models.ForeignKey('Specialization', null=True, blank=True, on_delete=models.PROTECT, related_name='requesters')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['full_name']
+        constraints = [
+            models.UniqueConstraint(Lower('email'), name='unique_requester_email_case_insensitive'),
+            models.UniqueConstraint(Lower('roll_number'), name='unique_requester_roll_case_insensitive'),
+        ]
+
+    def __str__(self):
+        return f'{self.full_name} ({self.roll_number})'
+
+
+class Course(models.Model):
+    branches = models.ManyToManyField('AcademicBranch', blank=True, related_name='courses')
+    name = models.CharField(max_length=100, unique=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+        constraints = [models.UniqueConstraint(Lower('name'), name='unique_course_name_case_insensitive', violation_error_message='A course with this name already exists.')]
+
+    def __str__(self):
+        return self.name
+
+
+class Specialization(models.Model):
+    academic_branch = models.ForeignKey('AcademicBranch', null=True, blank=True, on_delete=models.PROTECT, related_name='specializations')
+    course = models.ForeignKey(Course, on_delete=models.PROTECT, related_name='specializations')
+    name = models.CharField(max_length=120)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['course__name', 'name']
+        constraints = [models.UniqueConstraint(Lower('name'), 'course', name='unique_specialization_per_course', violation_error_message='This specialization already exists for the selected course.')]
+
+    def __str__(self):
+        return f'{self.course.name} — {self.name}'
+
+
+class AcademicBranch(models.Model):
+    name = models.CharField(max_length=120, unique=True)
+    department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name='academic_branches')
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['name']
+        constraints = [models.UniqueConstraint(Lower('name'), name='unique_academic_branch_name', violation_error_message='A branch with this name already exists.')]
+
+    def __str__(self):
+        return self.name

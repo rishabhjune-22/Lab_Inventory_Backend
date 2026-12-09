@@ -1,0 +1,15 @@
+{% extends 'inventory/base.html' %}
+{% block title %}Staff signup · IIT Bhilai{% endblock %}
+{% block content %}
+<div class="narrow login">
+  <p class="eyebrow">IIT BHILAI / STAFF ACCESS</p><h1>Request a staff account</h1>
+  <p class="muted">Enter your details below. A superadmin will review your request before you can sign in.</p>
+  {% if not has_departments %}<div class="callout" role="status">Departments have not been set up yet. Ask your superadmin to create a department before applying.</div>{% endif %}
+  <section class="panel form-panel"><form method="post">
+    {% csrf_token %}{{ form.as_p }}
+    <button type="submit" {% if not has_departments %}disabled{% endif %}>Submit for approval</button>
+  </form></section>
+  <p class="muted">Student / requester? <a href="{% url 'requester_signup' %}">Create a requester account</a></p>
+  <p class="muted">Already approved? <a href="{% url 'login' %}">Sign in</a></p>
+</div>
+{% endblock %}

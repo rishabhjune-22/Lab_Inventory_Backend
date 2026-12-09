@@ -1,0 +1,6 @@
+{% extends 'inventory/base.html' %}
+{% block title %}Signup submitted · IIT Bhilai{% endblock %}
+{% block content %}<div class="narrow login">
+<p class="eyebrow">IIT BHILAI / STAFF ACCESS</p><h1>Request submitted</h1>
+<section class="panel form-panel"><span class="badge incomplete">Pending approval</span><p>Your staff account is awaiting superadmin approval. You can sign in with your email and password after it is approved.</p><a class="button" href="{% url 'login' %}">Go to sign in</a></section>
+</div>{% endblock %}

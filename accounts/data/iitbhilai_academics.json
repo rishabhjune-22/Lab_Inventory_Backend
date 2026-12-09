@@ -1,0 +1,73 @@
+{
+  "verified_on": "2026-12-09",
+  "scope": "Degree programmes, published programme branches/specializations, and academic departments; not individual semester modules.",
+  "retrieval": "Official IIT Bhilai website listings retrieved through indexed web-search extracts. Direct page opens were unavailable; admissions pages were cross-checked against academic and institute listings.",
+  "sources": {
+    "departments": "https://www.iitbhilai.ac.in/index.php?pid=nav_department",
+    "academics": "https://www.iitbhilai.ac.in/index.php?pid=nav_academic",
+    "institute": "https://www.iitbhilai.ac.in/index.php?pid=admin_aboutiitbh",
+    "programmes": "https://www.iitbhilai.ac.in/index.php?pid=new_schedule_programs",
+    "msc": "https://www.iitbhilai.ac.in/index.php?pid=adm_msc",
+    "phd": "https://www.iitbhilai.ac.in/index.php?pid=adm_phd_new",
+    "executive": "https://www.iitbhilai.ac.in/index.php?pid=adm_emtech",
+    "conversions": "https://www.iitbhilai.ac.in/index.php?pid=pg_manual"
+  },
+  "notes": [
+    "DSAI is an academic discipline/branch, not a separate department in the department directory; its regular programmes are offered by CSE.",
+    "Executive MTech is kept separate from regular MTech. Its four branches cover advertised 2025-2027 cohorts; availability varies by intake. Senate-approved proposals without advertised offerings are excluded.",
+    "MSc-PhD and MTech-PhD are published conversion paths. No additional course-specific branch mappings are inferred for these conversion options.",
+    "BTech Honours is represented under B.Tech rather than duplicated as another base degree. Centres are not imported as departments.",
+    "The current PhD admission listing has 12 disciplines. Older manuals additionally mention Electric Vehicle Technology; that outdated PhD mapping is not imported.",
+    "Department short codes are local identifiers. Existing codes and IDs are retained when recognized; new defaults follow published institute abbreviations.",
+    "Executive branch offering departments are left unassigned where the cited admission listing does not explicitly identify them."
+  ],
+  "departments": [
+    {"key": "BM", "name": "Bioscience and Biomedical Engineering", "code": "BM", "aliases": ["BSBME", "BSBE"]},
+    {"key": "CY", "name": "Chemistry", "code": "CY", "aliases": ["CHEM"]},
+    {"key": "CS", "name": "Computer Science and Engineering", "code": "CS", "aliases": ["CSE"]},
+    {"key": "EE", "name": "Electrical Engineering", "code": "EE", "aliases": []},
+    {"key": "EC", "name": "Electronics and Communication Engineering", "code": "EC", "aliases": ["ECE"]},
+    {"key": "LA", "name": "Liberal Arts", "code": "LA", "aliases": []},
+    {"key": "MM", "name": "Materials Science and Metallurgical Engineering", "code": "MM", "aliases": ["MSME"]},
+    {"key": "MA", "name": "Mathematics", "code": "MA", "aliases": ["MATH"]},
+    {"key": "ME", "name": "Mechanical Engineering", "code": "ME", "aliases": []},
+    {"key": "MT", "name": "Mechatronics Engineering", "code": "MT", "aliases": ["MCT", "Mechatronics"]},
+    {"key": "PH", "name": "Physics", "code": "PH", "aliases": ["PHY"]}
+  ],
+  "branches": [
+    {"name": "Bioscience and Biomedical Engineering", "department": "BM"},
+    {"name": "Bioengineering", "department": "BM"},
+    {"name": "Biomedical Devices", "department": "BM"},
+    {"name": "Chemistry", "department": "CY"},
+    {"name": "Computer Science and Engineering", "department": "CS"},
+    {"name": "Data Science and Artificial Intelligence", "department": "CS"},
+    {"name": "Electrical Engineering", "department": "EE"},
+    {"name": "Electric Vehicle Technology", "department": "EE"},
+    {"name": "Power Systems and Power Electronics", "department": "EE"},
+    {"name": "Control and Instrumentation", "department": "EE"},
+    {"name": "Electronics and Communication Engineering", "department": "EC"},
+    {"name": "Microelectronics and VLSI", "department": "EC"},
+    {"name": "Liberal Arts", "department": "LA"},
+    {"name": "Materials Science and Metallurgical Engineering", "department": "MM"},
+    {"name": "Mathematics", "department": "MA"},
+    {"name": "Mathematics and Computing", "department": "MA"},
+    {"name": "Mechanical Engineering", "department": "ME"},
+    {"name": "Design and Manufacturing", "department": "ME"},
+    {"name": "Thermal and Fluids Engineering", "department": "ME"},
+    {"name": "Mechatronics Engineering", "department": "MT"},
+    {"name": "Physics", "department": "PH"},
+    {"name": "Advanced Electrical Vehicle System", "department": null},
+    {"name": "Artificial Intelligence", "department": null},
+    {"name": "Applied Mechatronics and Robotics", "department": null},
+    {"name": "Data Science and Data Analytics", "department": null}
+  ],
+  "courses": [
+    {"name": "B.Tech", "aliases": ["BTech", "B.Tech.", "Bachelor of Technology"], "source": "institute", "branches": ["Computer Science and Engineering", "Data Science and Artificial Intelligence", "Electrical Engineering", "Electronics and Communication Engineering", "Materials Science and Metallurgical Engineering", "Mechanical Engineering", "Mechatronics Engineering"]},
+    {"name": "M.Tech", "aliases": ["MTech", "M.Tech.", "Master of Technology"], "source": "programmes", "branches": ["Bioengineering", "Biomedical Devices", "Computer Science and Engineering", "Data Science and Artificial Intelligence", "Electronics and Communication Engineering", "Microelectronics and VLSI", "Control and Instrumentation", "Power Systems and Power Electronics", "Electric Vehicle Technology", "Materials Science and Metallurgical Engineering", "Design and Manufacturing", "Thermal and Fluids Engineering", "Mechatronics Engineering"]},
+    {"name": "M.Sc", "aliases": ["MSc", "M.Sc.", "Master of Science"], "source": "msc", "branches": ["Chemistry", "Mathematics and Computing", "Physics"]},
+    {"name": "Ph.D", "aliases": ["PhD", "Ph.D.", "Doctor of Philosophy"], "source": "phd", "branches": ["Bioscience and Biomedical Engineering", "Chemistry", "Computer Science and Engineering", "Data Science and Artificial Intelligence", "Electrical Engineering", "Electronics and Communication Engineering", "Liberal Arts", "Materials Science and Metallurgical Engineering", "Mathematics", "Mechanical Engineering", "Mechatronics Engineering", "Physics"]},
+    {"name": "Executive M.Tech", "aliases": ["Executive MTech", "Executive M.Tech. (Online)"], "source": "executive", "branches": ["Advanced Electrical Vehicle System", "Artificial Intelligence", "Applied Mechatronics and Robotics", "Data Science and Data Analytics"]},
+    {"name": "M.Sc-Ph.D (Dual Degree)", "aliases": ["MSc-PhD (Dual Degree)", "MSc-PhD"], "source": "conversions", "branches": []},
+    {"name": "M.Tech-Ph.D (Dual Degree)", "aliases": ["MTech-PhD (Dual Degree)", "MTech-PhD"], "source": "conversions", "branches": []}
+  ]
+}

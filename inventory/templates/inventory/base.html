@@ -1,0 +1,50 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#174d41"><title>{% block title %}Lab Inventory · IIT Bhilai{% endblock %}</title><link rel="stylesheet" href="{% static 'inventory/style.css' %}"></head>
+<body class="{% if user.is_authenticated %}app-page{% else %}auth-page{% endif %}">
+{% include 'inventory/icons.html' %}<a class="skip-link" href="#main-content">Skip to content</a>
+{% if user.is_authenticated %}
+<aside class="app-sidebar" id="app-sidebar" aria-label="Workspace navigation">
+  <div class="sidebar-brand"><a class="brand" href="{% if user.requester_profile %}{% url 'requester_stock' %}{% else %}{% url 'inventory' %}{% endif %}"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-box"/></svg></span><span>Lab Inventory<small>IIT BHILAI</small></span></a><button type="button" class="icon-button nav-close" id="nav-close" aria-label="Close navigation"><svg class="icon"><use href="#icon-close"/></svg></button></div>
+  <nav class="sidebar-nav" aria-label="Main navigation">
+  <p class="nav-section-title">Workspace</p>
+  {% if user.is_staff or user.is_superuser %}
+    {% include 'inventory/nav_link.html' with route='inventory' label='Inventory' icon='grid' related='register_stock detail labels repair' %}
+    {% include 'inventory/nav_link.html' with route='staff_requests' label='Item requests' icon='requests' %}
+    <p class="nav-section-title">Stock operations</p>
+    {% include 'inventory/nav_link.html' with route='issue' label='Issue items' icon='issue' %}
+    {% include 'inventory/nav_link.html' with route='register_stock' label='Receive stock' icon='box' %}
+    {% include 'inventory/nav_link.html' with route='return' label='Accept return' icon='return' %}
+    {% include 'inventory/nav_link.html' with route='repair' label='Release repaired stock' icon='repair' %}
+    <p class="nav-section-title">Records</p>
+    {% include 'inventory/nav_link.html' with route='history' label='Transaction history' icon='history' %}
+    {% include 'inventory/nav_link.html' with route='catalog' label='Catalog & recipients' icon='catalog' related='catalog_add catalog_edit' %}
+    {% if user.is_superuser %}<p class="nav-section-title">Administration</p>{% include 'inventory/nav_link.html' with route='superadmin' label='Superadmin' icon='admin' related='superadmin_department staff_assignment education_add education_edit' %}{% endif %}
+  {% elif user.requester_profile %}
+    {% include 'inventory/nav_link.html' with route='requester_stock' label='Available items' icon='grid' %}
+    {% include 'inventory/nav_link.html' with route='view_cart' label='My cart' icon='cart' %}
+    {% include 'inventory/nav_link.html' with route='my_requests' label='My requests' icon='requests' %}
+    <p class="nav-section-title">Requests</p>
+    {% include 'inventory/nav_link.html' with route='new_request' label='Custom request' icon='plus' %}
+  {% endif %}
+  </nav>
+  <div class="sidebar-bottom"><div class="workspace-label"><span class="status-dot"></span> {{ workspace_role }} workspace</div><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="signout" type="submit"><svg class="icon" aria-hidden="true"><use href="#icon-logout"/></svg>Sign out</button></form><small class="sidebar-institute">Indian Institute of Technology Bhilai</small></div>
+</aside>
+<button class="nav-backdrop" id="nav-backdrop" aria-label="Close navigation" hidden></button>
+<div class="workspace" id="workspace">
+  <header class="topbar"><div class="topbar-start"><button type="button" class="icon-button menu-toggle" id="menu-toggle" aria-label="Open navigation" aria-controls="app-sidebar" aria-expanded="false"><svg class="icon"><use href="#icon-menu"/></svg></button><div class="breadcrumbs"><span>Workspace</span><span class="breadcrumb-divider">/</span><b>{{ workspace_page_title }}</b></div></div><div class="topbar-end"><span class="scope-chip"><svg class="icon" aria-hidden="true"><use href="#icon-building"/></svg>{{ workspace_scope }}</span><div class="account"><span class="avatar">{{ workspace_initials }}</span><span class="account-name">{{ user.get_full_name|default:user.username }}<small>{{ user.staff_profile.designation|default:workspace_role }}</small></span></div>
+    {% if user.requester_profile and not user.is_staff and not user.is_superuser %}
+    <a class="header-cart" href="{% url 'view_cart' %}" aria-label="View cart, {{ requester_cart_count }} item{{ requester_cart_count|pluralize }}" {% if request.resolver_match.url_name == 'view_cart' %}aria-current="page"{% endif %}>
+      <span class="header-cart-symbol"><svg class="icon" aria-hidden="true"><use href="#icon-cart"/></svg><span class="header-cart-count" aria-hidden="true">{{ requester_cart_count }}</span></span><span class="header-cart-label">Cart</span>
+    </a>
+    {% endif %}
+  </div></header>
+{% else %}
+<div class="auth-layout">
+  <aside class="auth-hero"><a class="brand" href="{% url 'login' %}"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#icon-box"/></svg></span><span>Lab Inventory<small>IIT BHILAI</small></span></a><div class="auth-hero-content"><span class="auth-kicker">A WORKSPACE FOR YOUR LAB</span><h2>Every item.<br>Every issue.<br><em>Accounted for.</em></h2><p>A clear view of lab stock, from the moment it arrives to the moment it returns.</p><div class="auth-features"><span><svg class="icon"><use href="#icon-scan"/></svg> Barcode-based inventory</span><span><svg class="icon"><use href="#icon-requests"/></svg> Simple requests and issues</span><span><svg class="icon"><use href="#icon-history"/></svg> A complete transaction history</span></div></div><div class="auth-hero-footer"><span class="status-dot"></span> Indian Institute of Technology Bhilai</div></aside>
+<div class="auth-content">
+{% endif %}
+<main id="main-content" tabindex="-1">{% for message in messages %}<div class="notice {{ message.tags }}" role="status"><svg class="icon" aria-hidden="true"><use href="#icon-{% if 'error' in message.tags %}info{% else %}check{% endif %}"/></svg><span>{{ message }}</span></div>{% endfor %}{% block content %}{% endblock %}</main>
+<footer class="workspace-footer"><span>IIT Bhilai · Lab operations</span><span>Internal workspace <span class="footer-dot">·</span> All times IST</span></footer>
+</div>{% if not user.is_authenticated %}</div>{% endif %}
+<script src="{% static 'inventory/ui.js' %}" defer></script><script src="{% static 'requisitions/interactions.js' %}" defer></script>{% block scripts %}{% endblock %}
+</body></html>
