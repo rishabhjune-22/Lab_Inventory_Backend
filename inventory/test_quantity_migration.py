@@ -1,7 +1,6 @@
 """Upgrade an independent empty database, avoiding any reversal of live quantity history."""
 import tempfile
 import unittest
-from copy import deepcopy
 from pathlib import Path
 from uuid import uuid4
 from django.db import connections
@@ -12,8 +11,16 @@ from django.utils import timezone
 def check_quantity_upgrade():
     alias = 'quantity_migration_check'
     with tempfile.TemporaryDirectory(prefix='quantity-migration-') as folder:
-        config = deepcopy(connections['default'].settings_dict)
-        config['NAME'] = str(Path(folder) / 'upgrade.sqlite3')
+        config = {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': str(Path(folder) / 'upgrade.sqlite3'),
+            'ATOMIC_REQUESTS': False,
+            'AUTOCOMMIT': True,
+            'CONN_MAX_AGE': 0,
+            'CONN_HEALTH_CHECKS': False,
+            'OPTIONS': {},
+            'TIME_ZONE': connections['default'].settings_dict.get('TIME_ZONE'),
+        }
         connections.databases[alias] = config
         connection = connections[alias]
         try:

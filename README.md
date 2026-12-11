@@ -1,10 +1,24 @@
 # IIT Bhilai Lab Inventory
 
-Django templates, SQLite and Django authentication for a local staff/requester inventory pilot. Stock is counted as individual pieces or units for **all** item types, including LEDs, transistors, keyboards and monitors.
+Django templates, PostgreSQL (with optional SQLite mode) and Django authentication for a staff/requester inventory portal. Stock is counted as individual pieces or units for **all** item types, including LEDs, transistors, keyboards and monitors.
 
 ## Setup and run
 
-Python 3.10+ and Django 5.2:
+### Docker + PostgreSQL (recommended)
+
+Copy `.env.example` to `.env`, set `DJANGO_SECRET_KEY` and database credentials, and start the stack:
+
+```sh
+cp .env.example .env
+docker compose up --build -d
+docker compose exec web python manage.py createsuperuser
+```
+
+Open http://127.0.0.1:8000/. The container entrypoint waits for PostgreSQL, runs migrations automatically, and serves the app via Gunicorn and WhiteNoise.
+
+### Local Python setup
+
+Python 3.10+ and Django 5.2 (configure `POSTGRES_*` or `DATABASE_URL`, or set `DJANGO_DB_ENGINE=sqlite3` for a local SQLite file):
 
 ```sh
 python3 -m venv .venv
@@ -88,7 +102,7 @@ Active tests cover shared barcodes, arbitrary individual receipts, repeated scan
 
 Migration tests upgrade an independent temporary database, checking legacy stock, open/closed loans, shortage history, carts, requests, course text and password hashes. The upgrade test also verifies that retired packet/unit tables and fields are removed. Historical migration files remain necessary for upgrades; they do not expose retired features.
 
-SQLite is for a local pilot. Change `DJANGO_SECRET_KEY`, disable debug and configure hosts before deployment. Stock type/unit are explicit per department. Borrower quantities replace physical unit identity; new equipment is not tracked by individual asset tag. Old per-unit asset metadata is available only in pre-removal database backups.
+Change `DJANGO_SECRET_KEY`, disable debug (`DJANGO_DEBUG=0`), and configure `DJANGO_ALLOWED_HOSTS` / `DJANGO_CSRF_TRUSTED_ORIGINS` before deployment. Stock type/unit are explicit per department. Borrower quantities replace physical unit identity; new equipment is not tracked by individual asset tag. Old per-unit asset metadata is available only in pre-removal database backups.
 
 ## Scanner API
 

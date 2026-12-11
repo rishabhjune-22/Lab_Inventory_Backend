@@ -100,6 +100,19 @@ def profile(component):
     }
 
 
+def _replay_response(existing, session, operation, digest, key, client_id):
+    """Return cached receipt for an identical replay or raise 409 on payload mismatch."""
+    if (
+        existing.device_id != session.device_id
+        or existing.kind != operation
+        or existing.payload_hash != digest
+        or existing.key != key
+        or existing.client_tx_id != client_id
+    ):
+        raise APIError('This transaction identifier has already been used for a different operation.', 409)
+    return existing.receipt, 200
+
+
 @transaction.atomic
 def mutation(request, session, data, operation):
     key, client_id = uuid(request.headers.get('Idempotency-Key')), uuid(data.get('client_tx_id'))
@@ -110,10 +123,15 @@ def mutation(request, session, data, operation):
     digest = hashlib.sha256(json.dumps({'kind':operation,'department':str(department),'payload':data}, sort_keys=True, separators=(',',':')).encode()).hexdigest()
     existing = ScannerTransaction.objects.select_for_update().filter(Q(key=key)|Q(client_tx_id=client_id)).first()
     if existing:
-        if existing.device_id != session.device_id or existing.kind != operation or existing.payload_hash != digest or existing.key != key or existing.client_tx_id != client_id:
-            raise APIError('This transaction identifier has already been used for a different operation.',409)
-        return existing.receipt,200
-    recorded = ScannerTransaction.objects.create(key=key,client_tx_id=client_id,device=session.device,kind=operation,payload_hash=digest)
+        return _replay_response(existing, session, operation, digest, key, client_id)
+    try:
+        with transaction.atomic():
+            recorded = ScannerTransaction.objects.create(key=key,client_tx_id=client_id,device=session.device,kind=operation,payload_hash=digest)
+    except IntegrityError:
+        existing = ScannerTransaction.objects.select_for_update().filter(Q(key=key)|Q(client_tx_id=client_id)).first()
+        if existing:
+            return _replay_response(existing, session, operation, digest, key, client_id)
+        raise
     if operation == 'issue':
         roll = text(data,'recipient_id',50)
         purpose = text(data,'purpose',350)
