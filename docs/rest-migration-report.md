@@ -1,5 +1,7 @@
 # React + Django REST Framework migration report
 
+Historical verification record before the repository split. For the completed GitHub push and production release, see the [deployment report](split-deployment-report.md).
+
 Completed locally on 14 December 2026. The primary staff, superadmin and requester portal is now React with TypeScript, backed by Django REST Framework JSON APIs. Production was not deployed, and no changes were pushed to GitHub during this migration task.
 
 The original UI is restored in React: the same stylesheet, SVG icons, sidebar, header/cart icon, authentication layout, combined administration/catalog screens, forms, tables and responsive layouts. No redesign is intended. A same-data comparison of 20 original-template/React page pairs at desktop and mobile widths passed all 40 comparisons, with identical page dimensions and a maximum changed-pixel ratio of 0.059%.

@@ -1,0 +1,298 @@
+ Image lab-inventory-frontend:local Building 
+ Image lab-inventory-backend:local Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.04kB done
+#1 DONE 0.0s
+
+#2 [frontend internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 603B 0.0s done
+#2 DONE 0.0s
+
+#3 [backend internal] load build definition from Dockerfile
+#3 transferring dockerfile: 713B done
+#3 DONE 0.0s
+
+#4 [backend internal] load metadata for docker.io/library/python:3.14-slim
+#4 DONE 2.0s
+
+#5 [frontend internal] load metadata for docker.io/library/node:24-slim
+#5 ...
+
+#6 [backend internal] load .dockerignore
+#6 transferring context: 362B done
+#6 DONE 0.0s
+
+#7 [backend 1/6] FROM docker.io/library/python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
+#7 resolve docker.io/library/python:3.14-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e 0.0s done
+#7 DONE 0.0s
+
+#8 [backend internal] load build context
+#8 transferring context: 2.21MB 0.0s done
+#8 DONE 0.0s
+
+#9 [backend 2/6] WORKDIR /app
+#9 CACHED
+
+#10 [backend 3/6] COPY requirements.txt .
+#10 DONE 0.0s
+
+#11 [backend 4/6] RUN pip install --no-cache-dir -r requirements.txt
+#11 ...
+
+#12 [frontend internal] load metadata for docker.io/library/nginx:stable-alpine
+#12 DONE 2.8s
+
+#5 [frontend internal] load metadata for docker.io/library/node:24-slim
+#5 DONE 2.8s
+
+#13 [frontend internal] load .dockerignore
+#13 transferring context: 116B done
+#13 DONE 0.0s
+
+#14 [frontend internal] load build context
+#14 transferring context: 231.40kB done
+#14 DONE 0.0s
+
+#15 [frontend build 1/7] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#15 resolve docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8 done
+#15 sha256:c08859d11dfd17e559029f47b5a0ad7923e4985f56f0083439c7f935f97b72e8 0B / 449B 0.2s
+#15 sha256:b54500babeb9eebe5d49d713ab0a60d09103909079fbd2c51458c5ac00a302e4 0B / 1.71MB 0.2s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 0B / 51.31MB 0.2s
+#15 sha256:27e98448a7009784b903749e5ae4a750cb1f64475ede66e1e555a8a0d327e635 0B / 3.31kB 0.2s
+#15 sha256:c08859d11dfd17e559029f47b5a0ad7923e4985f56f0083439c7f935f97b72e8 449B / 449B 0.3s done
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 0B / 28.25MB 0.2s
+#15 sha256:b54500babeb9eebe5d49d713ab0a60d09103909079fbd2c51458c5ac00a302e4 1.05MB / 1.71MB 0.9s
+#15 sha256:27e98448a7009784b903749e5ae4a750cb1f64475ede66e1e555a8a0d327e635 3.31kB / 3.31kB 1.0s done
+#15 sha256:b54500babeb9eebe5d49d713ab0a60d09103909079fbd2c51458c5ac00a302e4 1.71MB / 1.71MB 1.0s done
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 2.10MB / 28.25MB 1.4s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 4.19MB / 28.25MB 1.7s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 6.29MB / 28.25MB 2.1s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 3.15MB / 51.31MB 2.7s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 8.39MB / 28.25MB 2.6s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 10.49MB / 28.25MB 2.9s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 6.29MB / 51.31MB 3.5s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 12.58MB / 28.25MB 3.3s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 9.44MB / 51.31MB 4.1s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 14.68MB / 28.25MB 3.9s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 12.58MB / 51.31MB 5.0s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 16.78MB / 28.25MB 4.7s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 18.87MB / 28.25MB 5.1s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 15.73MB / 51.31MB 5.9s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 20.97MB / 28.25MB 5.7s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 23.07MB / 28.25MB 6.2s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 18.87MB / 51.31MB 6.6s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 25.17MB / 28.25MB 6.6s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 27.26MB / 28.25MB 7.1s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 22.02MB / 51.31MB 7.5s
+#15 sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 28.25MB / 28.25MB 7.2s done
+#15 extracting sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4
+#15 extracting sha256:b1dd3d113aab1041fd80cc61d9db7ffbc058f756bf46fc149a0d9aa8b85935f4 0.5s done
+#15 extracting sha256:27e98448a7009784b903749e5ae4a750cb1f64475ede66e1e555a8a0d327e635 done
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 25.17MB / 51.31MB 8.3s
+#15 ...
+
+#16 [frontend stage-1 1/3] FROM docker.io/library/nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+#16 resolve docker.io/library/nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce done
+#16 sha256:39a3c6f8fe828c83a4334c379a0a3b35bd383c7692332ec191df78e10b405f8b 20.28MB / 20.28MB 7.3s done
+#16 sha256:e38ccb9e54476267862ebe6b8e5d166e9158f9694a7a9c748e821aa20f350854 1.40kB / 1.40kB 1.3s done
+#16 sha256:c189d51be3ffb507101a27caab12bd75c111117d4e3a7ed27b783d072a72a4e5 1.21kB / 1.21kB 0.4s done
+#16 sha256:5f0600ea5adb656a9d7f8f0ad9b3e2d863f165beb37b83fbbfadd010f3fa202c 404B / 404B 0.4s done
+#16 sha256:bc6d69485e49d20fc9a69612d2b015816661ba6eaed5b5ba023d50b8b21be5e2 963B / 963B 0.4s done
+#16 sha256:ef7bd89cd7e7008905111d91998c41b43d102413cbf80a3c5587f14a1b763154 628B / 628B 0.3s done
+#16 sha256:4f92eff53a2dc28791a4fc31aeab84821eedd9d62c681b6ba58e404b5b8f6df0 4.36MB / 4.36MB 2.4s done
+#16 extracting sha256:4f92eff53a2dc28791a4fc31aeab84821eedd9d62c681b6ba58e404b5b8f6df0 0.1s done
+#16 extracting sha256:ef7bd89cd7e7008905111d91998c41b43d102413cbf80a3c5587f14a1b763154 done
+#16 extracting sha256:bc6d69485e49d20fc9a69612d2b015816661ba6eaed5b5ba023d50b8b21be5e2 done
+#16 extracting sha256:5f0600ea5adb656a9d7f8f0ad9b3e2d863f165beb37b83fbbfadd010f3fa202c done
+#16 extracting sha256:c189d51be3ffb507101a27caab12bd75c111117d4e3a7ed27b783d072a72a4e5 done
+#16 extracting sha256:e38ccb9e54476267862ebe6b8e5d166e9158f9694a7a9c748e821aa20f350854 done
+#16 extracting sha256:39a3c6f8fe828c83a4334c379a0a3b35bd383c7692332ec191df78e10b405f8b 0.2s done
+#16 DONE 8.6s
+
+#17 [frontend stage-1 2/3] COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+#17 DONE 0.1s
+
+#11 [backend 4/6] RUN pip install --no-cache-dir -r requirements.txt
+#11 1.407 WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'SSLError(SSLEOFError(8, '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1087)'))': /simple/django/
+#11 1.661 Collecting Django<5.3,>=5.2 (from -r requirements.txt (line 1))
+#11 1.951   Downloading django-5.2.20-py3-none-any.whl.metadata (4.1 kB)
+#11 2.008 Collecting psycopg<4.0,>=3.2 (from psycopg[binary]<4.0,>=3.2->-r requirements.txt (line 2))
+#11 2.042   Downloading psycopg-3.3.10-py3-none-any.whl.metadata (4.3 kB)
+#11 2.096 Collecting gunicorn>=23.0 (from -r requirements.txt (line 3))
+#11 2.136   Downloading gunicorn-27.0.1-py3-none-any.whl.metadata (5.6 kB)
+#11 2.183 Collecting whitenoise>=6.8 (from -r requirements.txt (line 4))
+#11 2.221   Downloading whitenoise-6.12.0-py3-none-any.whl.metadata (3.7 kB)
+#11 2.288 Collecting python-dotenv<2.0,>=1.0 (from -r requirements.txt (line 5))
+#11 2.329   Downloading python_dotenv-1.2.4-py3-none-any.whl.metadata (29 kB)
+#11 2.684 Collecting djangorestframework<4,>=3.16 (from -r requirements.txt (line 6))
+#11 2.726   Downloading djangorestframework-3.18.3-py3-none-any.whl.metadata (7.8 kB)
+#11 3.069 Collecting asgiref>=3.8.1 (from Django<5.3,>=5.2->-r requirements.txt (line 1))
+#11 3.110   Downloading asgiref-3.13.0-py3-none-any.whl.metadata (12 kB)
+#11 3.181 Collecting sqlparse>=0.3.1 (from Django<5.3,>=5.2->-r requirements.txt (line 1))
+#11 3.223   Downloading sqlparse-0.6.1-py3-none-any.whl.metadata (6.9 kB)
+#11 4.215 Collecting psycopg-binary==3.3.10 (from psycopg[binary]<4.0,>=3.2->-r requirements.txt (line 2))
+#11 4.301   Downloading psycopg_binary-3.3.10-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
+#11 4.378 Downloading django-5.2.20-py3-none-any.whl (8.3 MB)
+#11 ...
+
+#15 [frontend build 1/7] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 29.36MB / 51.31MB 8.9s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 32.51MB / 51.31MB 9.2s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 35.65MB / 51.31MB 9.5s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 38.80MB / 51.31MB 9.8s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 41.94MB / 51.31MB 10.1s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 45.09MB / 51.31MB 10.4s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 48.23MB / 51.31MB 10.7s
+#15 sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 51.31MB / 51.31MB 10.9s done
+#15 extracting sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f
+#15 extracting sha256:230619265295a29a96298bdf5c900d1ea44b30f47596d221fcd948c53f1ee03f 0.7s done
+#15 DONE 11.6s
+
+#11 [backend 4/6] RUN pip install --no-cache-dir -r requirements.txt
+#11 ...
+
+#15 [frontend build 1/7] FROM docker.io/library/node:24-slim@sha256:115c0283a4266dd3efe6c0cd3841738842d8fd66fb8b4fd2eebbaee2ff7d27b8
+#15 extracting sha256:b54500babeb9eebe5d49d713ab0a60d09103909079fbd2c51458c5ac00a302e4 0.0s done
+#15 extracting sha256:c08859d11dfd17e559029f47b5a0ad7923e4985f56f0083439c7f935f97b72e8 done
+#15 DONE 11.6s
+
+#18 [frontend build 2/7] WORKDIR /app
+#18 DONE 0.1s
+
+#19 [frontend build 3/7] RUN corepack enable && corepack prepare pnpm@11.15.1 --activate
+#19 0.192 Preparing pnpm@11.15.1 for immediate activation...
+#19 DONE 1.7s
+
+#11 [backend 4/6] RUN pip install --no-cache-dir -r requirements.txt
+#11 ...
+
+#20 [frontend build 4/7] COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+#20 DONE 0.0s
+
+#21 [frontend build 5/7] RUN corepack pnpm install --frozen-lockfile
+#21 0.623 ? Verifying lockfile against supply-chain policies (112 entries)...
+#21 0.627 Lockfile is up to date, resolution step is skipped
+#21 0.681 Progress: resolved 1, reused 0, downloaded 0, added 0
+#21 0.730 Packages: +61
+#21 0.730 +++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#21 1.032 
+#21 1.032    ╭───────────────────────────────────────────────╮
+#21 1.032    │                                               │
+#21 1.032    │     Update available! 11.15.1 → 12.29.0.      │
+#21 1.032    │     Changelog: https://pnpm.io/v/12.29.0      │
+#21 1.032    │   To update, run: corepack use pnpm@12.29.0   │
+#21 1.032    │                                               │
+#21 1.032    ╰───────────────────────────────────────────────╯
+#21 1.032 
+#21 1.681 Progress: resolved 61, reused 0, downloaded 32, added 32
+#21 2.681 Progress: resolved 61, reused 0, downloaded 50, added 50
+#21 2.867 [WARN] Tarball download average speed 24 KiB/s (size 31 KiB) is below 50 KiB/s: https://registry.npmjs.org/expect-type/-/expect-type-1.4.0.tgz (GET)
+#21 2.952 [WARN] Tarball download average speed 22 KiB/s (size 27 KiB) is below 50 KiB/s: https://registry.npmjs.org/undici-types/-/undici-types-7.24.6.tgz (GET)
+#21 3.590 [WARN] Tarball download average speed 45 KiB/s (size 87 KiB) is below 50 KiB/s: https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz (GET)
+#21 3.681 Progress: resolved 61, reused 0, downloaded 58, added 58
+#21 4.682 Progress: resolved 61, reused 0, downloaded 60, added 60
+#21 5.352 ✓ Lockfile passes supply-chain policies (112 entries in 4.7s)
+#21 7.374 Progress: resolved 61, reused 0, downloaded 61, added 60
+#21 7.374 Progress: resolved 61, reused 0, downloaded 61, added 61, done
+#21 ...
+
+#11 [backend 4/6] RUN pip install --no-cache-dir -r requirements.txt
+#11 14.44    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 8.3/8.3 MB 940.8 kB/s  0:00:10
+#11 14.48 Downloading psycopg-3.3.10-py3-none-any.whl (228 kB)
+#11 14.58 Downloading python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+#11 14.61 Downloading djangorestframework-3.18.3-py3-none-any.whl (903 kB)
+#11 14.91    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 904.0/904.0 kB 3.3 MB/s  0:00:00
+#11 14.96 Downloading psycopg_binary-3.3.10-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.9 MB)
+#11 19.25    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.9/3.9 MB 867.6 kB/s  0:00:04
+#11 19.29 Downloading gunicorn-27.0.1-py3-none-any.whl (263 kB)
+#11 19.45 Downloading whitenoise-6.12.0-py3-none-any.whl (20 kB)
+#11 19.48 Downloading asgiref-3.13.0-py3-none-any.whl (27 kB)
+#11 19.52 Downloading sqlparse-0.6.1-py3-none-any.whl (51 kB)
+#11 19.67 Installing collected packages: whitenoise, sqlparse, python-dotenv, psycopg-binary, psycopg, gunicorn, asgiref, Django, djangorestframework
+#11 21.43 
+#11 21.43 Successfully installed Django-5.2.20 asgiref-3.13.0 djangorestframework-3.18.3 gunicorn-27.0.1 psycopg-3.3.10 psycopg-binary-3.3.10 python-dotenv-1.2.4 sqlparse-0.6.1 whitenoise-6.12.0
+#11 21.43 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+#11 21.43 
+#11 21.43 [notice] A new release of pip is available: 26.3 -> 26.3.1
+#11 21.43 [notice] To update, run: pip install --upgrade pip
+#11 DONE 21.6s
+
+#22 [backend 5/6] COPY . .
+#22 DONE 0.1s
+
+#21 [frontend build 5/7] RUN corepack pnpm install --frozen-lockfile
+#21 7.417 .../esbuild@0.28.2/node_modules/esbuild postinstall$ node install.js
+#21 7.462 .../esbuild@0.28.2/node_modules/esbuild postinstall: Done
+#21 7.523 
+#21 7.523 dependencies:
+#21 7.523 + lucide-react 0.468.0
+#21 7.523 + react 19.3.1
+#21 7.523 + react-dom 19.3.1
+#21 7.523 
+#21 7.523 devDependencies:
+#21 7.523 + @types/node 24.19.5
+#21 7.523 + @types/react 19.3.3
+#21 7.523 + @types/react-dom 19.3.0
+#21 7.523 + prettier 3.10.2
+#21 7.523 + typescript 5.9.3
+#21 7.523 + vite 7.3.8
+#21 7.523 + vitest 3.2.7
+#21 7.523 
+#21 7.543 Done in 7.3s using pnpm v11.15.1
+#21 DONE 7.6s
+
+#23 [frontend build 6/7] COPY . .
+#23 DONE 0.0s
+
+#24 [backend 6/6] RUN chmod +x /app/docker-entrypoint.sh     && DJANGO_SECRET_KEY=[build-time-value-redacted] DJANGO_DB_ENGINE=sqlite3 python manage.py collectstatic --noinput     && useradd --create-home --shell /bin/sh appuser     && chown -R appuser:appuser /app
+#24 0.793 
+#24 0.793 160 static files copied to '/app/staticfiles', 151 post-processed.
+#24 DONE 0.9s
+
+#25 [frontend build 7/7] RUN corepack pnpm build
+#25 0.413 $ tsc -b && vite build
+#25 2.293 vite v7.3.8 building client environment for production...
+#25 2.356 transforming...
+#25 2.962 ✓ 30 modules transformed.
+#25 3.102 rendering chunks...
+#25 ...
+
+#26 [backend] exporting to image
+#26 exporting layers 1.5s done
+#26 exporting manifest sha256:e7cce5b473d87a5f5bceda3a553856bdaafe79f87d79489ec32c5e6460c32513 done
+#26 exporting config sha256:561ac40b818dba7f5d6a050a9b665794db491ba476e6de84268df34969e25ba4 done
+#26 exporting attestation manifest sha256:f8376168b3d44f6865902662194558920c7207cd6312b799f58d08e7d67e95e1 done
+#26 exporting manifest list sha256:1401214dd5a5d430e1d29b91b1d7b4646bcf8215b6e64630dd533579fb7209a4 done
+#26 naming to docker.io/library/lab-inventory-backend:local done
+#26 unpacking to docker.io/library/lab-inventory-backend:local 0.9s done
+#26 DONE 2.4s
+
+#25 [frontend build 7/7] RUN corepack pnpm build
+#25 3.109 computing gzip size...
+#25 3.118 dist/index.html                   0.44 kB │ gzip:  0.31 kB
+#25 3.118 dist/assets/index-AIY8WJvO.css   30.64 kB │ gzip:  7.57 kB
+#25 3.118 dist/assets/index-l1QPBQQp.js   295.10 kB │ gzip: 88.97 kB
+#25 3.119 ✓ built in 801ms
+#25 DONE 3.3s
+
+#27 [backend] resolving provenance for metadata file
+#27 DONE 0.0s
+
+#28 [frontend stage-1 3/3] COPY --from=build /app/dist /usr/share/nginx/html
+#28 DONE 0.0s
+
+#29 [frontend] exporting to image
+#29 exporting layers 0.0s done
+#29 exporting manifest sha256:ece6be2c7affcdf023e70a41a5eddc7359a916d5bc0291437c55802b3b597d96 done
+#29 exporting config sha256:1a0722c98d59afcb260606fcec94db5601f2cfa8d8d135134a4a8a4b0bacac2a done
+#29 exporting attestation manifest sha256:1b83fde29a37d8a66475a1501221e3bf03a8b56ae2ea36cc55fe5a7d25bc7b20 done
+#29 exporting manifest list sha256:f66b5d88a46dad72e574dd62036d1b66896f23113f06f38d9fc32430a80d04d7 done
+#29 naming to docker.io/library/lab-inventory-frontend:local done
+#29 unpacking to docker.io/library/lab-inventory-frontend:local done
+#29 DONE 0.0s
+
+#30 [frontend] resolving provenance for metadata file
+#30 DONE 0.0s
+ Image lab-inventory-backend:local Built 
+ Image lab-inventory-frontend:local Built 

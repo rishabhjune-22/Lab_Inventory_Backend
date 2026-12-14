@@ -1,0 +1,13 @@
+ Container lab_inventory_rest-backend-run-dec882df3175 Creating 
+ Container lab_inventory_rest-backend-run-dec882df3175 Created 
+Waiting for PostgreSQL...
+PostgreSQL is ready.
+Creating test database for alias 'default'...
+Found 139 test(s).
+System check identified no issues (0 silenced).
+...................................................................................................................................s....s.s
+----------------------------------------------------------------------
+Ran 139 tests in 50.520s
+
+OK (skipped=3)
+Destroying test database for alias 'default'...

@@ -1,0 +1,5434 @@
+[
+  {
+    "page": "login",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1000
+    ],
+    "react_size": [
+      1440,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 612,
+        "h": 1000,
+        "text": "Lab Inventory\nIIT BHILAI\nA WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear v"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 67.3125,
+        "y": 237.78125,
+        "w": 477.375,
+        "h": 552.375,
+        "text": "A WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear view of lab stock, from th"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 796,
+        "y": 224.671875,
+        "w": 460,
+        "h": 35.375,
+        "text": "Sign in"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 796,
+        "y": 318.4375,
+        "w": 460,
+        "h": 222.1875,
+        "text": "Email or username:\n\nPassword:\n\nSign in to workspace"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 612,
+        "y": 950.203125,
+        "w": 828,
+        "h": 49.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 612,
+        "h": 1000,
+        "text": "Lab Inventory\nIIT BHILAI\nA WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear v"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 67.3125,
+        "y": 237.78125,
+        "w": 477.375,
+        "h": 552.375,
+        "text": "A WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear view of lab stock, from th"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 796,
+        "y": 224.671875,
+        "w": 460,
+        "h": 35.375,
+        "text": "Sign in"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 796,
+        "y": 318.4375,
+        "w": 460,
+        "h": 222.1875,
+        "text": "Email or username:\n\nPassword:\n\nSign in to workspace"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 612,
+        "y": 950.203125,
+        "w": 828,
+        "h": 49.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "staff-signup",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1054
+    ],
+    "react_size": [
+      1440,
+      1054
+    ],
+    "different_pixels": 5e-05,
+    "original_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 612,
+        "h": 1000,
+        "text": "Lab Inventory\nIIT BHILAI\nA WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear v"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 67.3125,
+        "y": 237.78125,
+        "w": 477.375,
+        "h": 552.375,
+        "text": "A WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear view of lab stock, from th"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 796,
+        "y": 76.390625,
+        "w": 460,
+        "h": 35.375,
+        "text": "Request a staff account"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 796,
+        "y": 193.546875,
+        "w": 460,
+        "h": 653.34375,
+        "text": "Full name:\n\nEmail:\n\nDepartment:\nSelect department\nCSE \u2014 Computer Science and Engineering\nME \u2014 Mechan"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 612,
+        "y": 1004.671875,
+        "w": 828,
+        "h": 49.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 612,
+        "h": 1000,
+        "text": "Lab Inventory\nIIT BHILAI\nA WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear v"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 67.3125,
+        "y": 237.78125,
+        "w": 477.375,
+        "h": 552.375,
+        "text": "A WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear view of lab stock, from th"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 796,
+        "y": 76.390625,
+        "w": 460,
+        "h": 35.375,
+        "text": "Request a staff account"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 796,
+        "y": 193.546875,
+        "w": 460,
+        "h": 653.34375,
+        "text": "Full name:\n\nEmail:\n\nDepartment:\nSelect department\nCSE \u2014 Computer Science and Engineering\nME \u2014 Mechan"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 612,
+        "y": 1004.671875,
+        "w": 828,
+        "h": 49.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "requester-signup",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1204
+    ],
+    "react_size": [
+      1440,
+      1204
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 612,
+        "h": 1000,
+        "text": "Lab Inventory\nIIT BHILAI\nA WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear v"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 67.3125,
+        "y": 237.78125,
+        "w": 477.375,
+        "h": 552.375,
+        "text": "A WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear view of lab stock, from th"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 796,
+        "y": 76.390625,
+        "w": 460,
+        "h": 35.375,
+        "text": "Create a requester account"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 796,
+        "y": 193.546875,
+        "w": 460,
+        "h": 844.53125,
+        "text": "Full name:\n\nRoll number:\n\nEmail:\n\nCourse:\nSelect course\nB.Tech\nM.Tech\n\nBranch / discipline:\nSelect a"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 612,
+        "y": 1154.46875,
+        "w": 828,
+        "h": 49.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 612,
+        "h": 1000,
+        "text": "Lab Inventory\nIIT BHILAI\nA WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear v"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 67.3125,
+        "y": 237.78125,
+        "w": 477.375,
+        "h": 552.375,
+        "text": "A WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear view of lab stock, from th"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 796,
+        "y": 76.390625,
+        "w": 460,
+        "h": 35.375,
+        "text": "Create a requester account"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 796,
+        "y": 193.546875,
+        "w": 460,
+        "h": 844.53125,
+        "text": "Full name:\n\nRoll number:\n\nEmail:\n\nCourse:\nSelect course\nB.Tech\nM.Tech\n\nBranch / discipline:\nSelect a"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 612,
+        "y": 1154.46875,
+        "w": 828,
+        "h": 49.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "signup-submitted",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1000
+    ],
+    "react_size": [
+      1440,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 612,
+        "h": 1000,
+        "text": "Lab Inventory\nIIT BHILAI\nA WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear v"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 67.3125,
+        "y": 237.78125,
+        "w": 477.375,
+        "h": 552.375,
+        "text": "A WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear view of lab stock, from th"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 796,
+        "y": 378.6875,
+        "w": 460,
+        "h": 35.375,
+        "text": "Request submitted"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 796,
+        "y": 439.0625,
+        "w": 460,
+        "h": 133.828125,
+        "text": "Pending approval\n\nYour staff account is awaiting superadmin approval. You can sign in with your emai"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 612,
+        "y": 950.203125,
+        "w": 828,
+        "h": 49.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 612,
+        "h": 1000,
+        "text": "Lab Inventory\nIIT BHILAI\nA WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear v"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 67.3125,
+        "y": 237.78125,
+        "w": 477.375,
+        "h": 552.375,
+        "text": "A WORKSPACE FOR YOUR LAB\nEvery item.\nEvery issue.\nAccounted for.\n\nA clear view of lab stock, from th"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 796,
+        "y": 378.6875,
+        "w": 460,
+        "h": 35.375,
+        "text": "Request submitted"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 796,
+        "y": 439.0625,
+        "w": 460,
+        "h": 133.828125,
+        "text": "Pending approval\n\nYour staff account is awaiting superadmin approval. You can sign in with your emai"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 612,
+        "y": 950.203125,
+        "w": 828,
+        "h": 49.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "admin",
+    "width": 1440,
+    "original_size": [
+      1440,
+      2416
+    ],
+    "react_size": [
+      1440,
+      2416
+    ],
+    "different_pixels": 2e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Superadmin workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nAdministration\nAll departments\nA\nadmin@example.test\nSuperadmin"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 353.84375,
+        "h": 36.59375,
+        "text": "Superadmin panel"
+      },
+      {
+        "tag": "DIV",
+        "cls": "stats",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 145.6875,
+        "text": "Pending requests\n1\nWaiting for your review\nApproved staff\n2\n2 active \u00b7 0 deactivated\nRejected reques"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel direct-issue",
+        "x": 270,
+        "y": 396.671875,
+        "w": 1136,
+        "h": 86.4375,
+        "text": "Issue stock directly\n\nNo incoming request required. Enter the borrower and scan a shared barcode onc"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 553.75,
+        "w": 1136,
+        "h": 298.5,
+        "text": "Pending approval\nApproved\nRejected\nDeactivated staff\nAll applications\nSearch\nNAME / EMAIL\tDEPARTMENT"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 878.25,
+        "w": 1136,
+        "h": 266.53125,
+        "text": "Departments\n\nCreated departments appear immediately in staff signup and department assignment.\n\n+ Cr"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 1170.78125,
+        "w": 1136,
+        "h": 266.53125,
+        "text": "Courses\n\nManage the courses available to requesters and students.\n\n+ Add course\nCOURSE\tSTATUS\t\nB.Tec"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 1463.3125,
+        "w": 1136,
+        "h": 266.53125,
+        "text": "Specializations\n\nEach specialization belongs to one course. Selection is optional for students.\n\n+ A"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 1755.84375,
+        "w": 1136,
+        "h": 266.53125,
+        "text": "Academic branches / disciplines\n\nStudent branches are listed separately from inventory-owning depart"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 2048.375,
+        "w": 1136,
+        "h": 240.875,
+        "text": "Existing staff accounts\n\nSuperadmins can access all departments. Other accounts need a department as"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 2363.25,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Superadmin workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nAdministration\nAll departments\nA\nadmin@example.test\nSuperadmin"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 353.84375,
+        "h": 36.59375,
+        "text": "Superadmin panel"
+      },
+      {
+        "tag": "DIV",
+        "cls": "stats",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 145.6875,
+        "text": "Pending requests\n1\nWaiting for your review\nApproved staff\n2\n2 active \u00b7 0 deactivated\nRejected reques"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel direct-issue",
+        "x": 270,
+        "y": 396.671875,
+        "w": 1136,
+        "h": 86.4375,
+        "text": "Issue stock directly\n\nNo incoming request required. Enter the borrower and scan a shared barcode onc"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 553.75,
+        "w": 1136,
+        "h": 298.5,
+        "text": "Pending approval\nApproved\nRejected\nDeactivated staff\nAll applications\nSearch\nNAME / EMAIL\tDEPARTMENT"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 878.25,
+        "w": 1136,
+        "h": 266.53125,
+        "text": "Departments\n\nCreated departments appear immediately in staff signup and department assignment.\n\n+ Cr"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 1170.78125,
+        "w": 1136,
+        "h": 266.53125,
+        "text": "Courses\n\nManage the courses available to requesters and students.\n\n+ Add course\nCOURSE\tSTATUS\t\nB.Tec"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 1463.3125,
+        "w": 1136,
+        "h": 266.53125,
+        "text": "Specializations\n\nEach specialization belongs to one course. Selection is optional for students.\n\n+ A"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 1755.84375,
+        "w": 1136,
+        "h": 266.53125,
+        "text": "Academic branches / disciplines\n\nStudent branches are listed separately from inventory-owning depart"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 2048.375,
+        "w": 1136,
+        "h": 240.875,
+        "text": "Existing staff accounts\n\nSuperadmins can access all departments. Other accounts need a department as"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 2363.25,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "inventory",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1043
+    ],
+    "react_size": [
+      1440,
+      1043
+    ],
+    "different_pixels": 1e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nInventory overview\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 389.90625,
+        "h": 36.59375,
+        "text": "Inventory"
+      },
+      {
+        "tag": "DIV",
+        "cls": "stats",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 145.6875,
+        "text": "Available units\n103\nReady to issue\nOn loan\n0\nOutstanding with borrowers\nUnavailable units\n0\nDamaged "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel direct-issue",
+        "x": 270,
+        "y": 396.671875,
+        "w": 1136,
+        "h": 86.4375,
+        "text": "Issue stock directly\n\nNo incoming request required. Enter the borrower and scan a shared barcode onc"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 509.109375,
+        "w": 1136,
+        "h": 407.03125,
+        "text": "Stock by item type and department\n3 stock records\nAll permitted departments\nCSE\nSearch\nSHARED BARCOD"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 990.140625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nInventory overview\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 389.90625,
+        "h": 36.59375,
+        "text": "Inventory"
+      },
+      {
+        "tag": "DIV",
+        "cls": "stats",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 145.6875,
+        "text": "Available units\n103\nReady to issue\nOn loan\n0\nOutstanding with borrowers\nUnavailable units\n0\nDamaged "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel direct-issue",
+        "x": 270,
+        "y": 396.671875,
+        "w": 1136,
+        "h": 86.4375,
+        "text": "Issue stock directly\n\nNo incoming request required. Enter the borrower and scan a shared barcode onc"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 509.109375,
+        "w": 1136,
+        "h": 407.03125,
+        "text": "Stock by item type and department\n3 stock records\nAll permitted departments\nCSE\nSearch\nSHARED BARCOD"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 990.140625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "receive",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1288
+    ],
+    "react_size": [
+      1440,
+      1288
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nReceive stock\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 149,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Receive stock"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 237.984375,
+        "w": 720,
+        "h": 922.78125,
+        "text": "Department:\n---------\nCSE \u2014 Computer Science and Engineering\nStock is restricted to your assigned de"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1234.765625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nReceive stock\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 149,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Receive stock"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 237.984375,
+        "w": 720,
+        "h": 922.78125,
+        "text": "Department:\n---------\nCSE \u2014 Computer Science and Engineering\nStock is restricted to your assigned de"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1234.765625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "issue",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1281
+    ],
+    "react_size": [
+      1440,
+      1281
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nIssue items\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 149,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Issue items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 260.375,
+        "w": 720,
+        "h": 893.640625,
+        "text": "Scan or type a barcode\nAdd to list\nEach scan adds one unit, including repeated scans. Review the qua"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1228.015625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nIssue items\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 149,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Issue items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 260.375,
+        "w": 720,
+        "h": 893.640625,
+        "text": "Scan or type a barcode\nAdd to list\nEach scan adds one unit, including repeated scans. Review the qua"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1228.015625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "repair",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1000
+    ],
+    "react_size": [
+      1440,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nRelease repaired stock\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 149,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Release repaired stock"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 237.984375,
+        "w": 720,
+        "h": 528.734375,
+        "text": "Department:\n---------\nCSE \u2014 Computer Science and Engineering\nStock is restricted to your assigned de"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nRelease repaired stock\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 149,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Release repaired stock"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 237.984375,
+        "w": 720,
+        "h": 528.734375,
+        "text": "Department:\n---------\nCSE \u2014 Computer Science and Engineering\nStock is restricted to your assigned de"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "returns",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1000
+    ],
+    "react_size": [
+      1440,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nAccept return\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 433.71875,
+        "h": 36.59375,
+        "text": "Accept return"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 254.6875,
+        "text": "Find open issues\nITEM / DEPARTMENT\tBORROWER\tISSUED\tOUTSTANDING\tACTION\nNo open issues match. Closed i"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nAccept return\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 433.71875,
+        "h": 36.59375,
+        "text": "Accept return"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 254.6875,
+        "text": "Find open issues\nITEM / DEPARTMENT\tBORROWER\tISSUED\tOUTSTANDING\tACTION\nNo open issues match. Closed i"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "history",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1000
+    ],
+    "react_size": [
+      1440,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nTransaction history\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 137,
+        "w": 1136,
+        "h": 36.59375,
+        "text": "Transaction history"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 357.078125,
+        "text": "Search\nDATE (IST) / STAFF\tACTION\tITEM\tRECIPIENT\tQUANTITY\tMISSING\tDETAILS\n14 Dec 2026, 12:50\nadmin@ex"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nTransaction history\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 137,
+        "w": 1136,
+        "h": 36.59375,
+        "text": "Transaction history"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 357.078125,
+        "text": "Search\nDATE (IST) / STAFF\tACTION\tITEM\tRECIPIENT\tQUANTITY\tMISSING\tDETAILS\n14 Dec 2026, 12:50\nadmin@ex"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "catalog",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1146
+    ],
+    "react_size": [
+      1440,
+      1146
+    ],
+    "different_pixels": 6e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nCatalog & recipients\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 567.03125,
+        "h": 36.59375,
+        "text": "Catalog & recipients"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 344.171875,
+        "text": "Components & stock alerts\nCOMPONENT\tSTOCK TYPE\tAVAILABLE\tON LOAN\tUNAVAILABLE UNITS\tMINIMUM / ALERT\tS"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 596.15625,
+        "w": 558,
+        "h": 145.9375,
+        "text": "Departments\nCSE \u00b7 Computer Science and Engineering"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 848,
+        "y": 596.15625,
+        "w": 558,
+        "h": 145.9375,
+        "text": "Categories\n+ Add category\n\nAdd categories such as Electronic Components or Computing Hardware."
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 843.125,
+        "w": 1136,
+        "h": 176.296875,
+        "text": "Search recipients\nROLL / EMPLOYEE ID\tNAME\tDEPARTMENT\tEMAIL\tHISTORY\t\nROLL100\tDemo Student\t\u2014\tstudent@e"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1093.421875,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nCatalog & recipients\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 567.03125,
+        "h": 36.59375,
+        "text": "Catalog & recipients"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 344.171875,
+        "text": "Components & stock alerts\nCOMPONENT\tSTOCK TYPE\tAVAILABLE\tON LOAN\tUNAVAILABLE UNITS\tMINIMUM / ALERT\tS"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 596.15625,
+        "w": 558,
+        "h": 145.9375,
+        "text": "Departments\nCSE \u00b7 Computer Science and Engineering"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 848,
+        "y": 596.15625,
+        "w": 558,
+        "h": 145.9375,
+        "text": "Categories\n+ Add category\n\nAdd categories such as Electronic Components or Computing Hardware."
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 843.125,
+        "w": 1136,
+        "h": 176.296875,
+        "text": "Search recipients\nROLL / EMPLOYEE ID\tNAME\tDEPARTMENT\tEMAIL\tHISTORY\t\nROLL100\tDemo Student\t\u2014\tstudent@e"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1093.421875,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "item-editor",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1339
+    ],
+    "react_size": [
+      1440,
+      1339
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nEdit catalog record\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 149,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Edit component"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 260.375,
+        "w": 720,
+        "h": 951.390625,
+        "text": "Name:\n\nStock type:\nReturnable units\nConsumable (used up on issue)\n\nDepartment:\n---------\nCSE \u2014 Compu"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1285.765625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nEdit catalog record\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 149,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Edit component"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 260.375,
+        "w": 720,
+        "h": 951.390625,
+        "text": "Name:\n\nStock type:\nReturnable units\nConsumable (used up on issue)\n\nDepartment:\n---------\nCSE \u2014 Compu"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1285.765625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "item-detail",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1043
+    ],
+    "react_size": [
+      1440,
+      1043
+    ],
+    "different_pixels": 2e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nItem record\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 312.078125,
+        "h": 36.59375,
+        "text": "Red LED"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel item-summary",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 178.75,
+        "text": "Available\n100 pcs\nUnavailable\n0 pcs\nStock type\nReturnable units\nLocation\nLab store"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 430.734375,
+        "w": 1136,
+        "h": 258.828125,
+        "text": "Borrower history\nBORROWER / ISSUE DATE\tISSUED\tRETURNED USABLE\tDAMAGED\tMISSING\tOUTSTANDING\tSTATUS\nNo "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 715.5625,
+        "w": 1136,
+        "h": 200.484375,
+        "text": "Transaction history\nDATE (IST) / STAFF\tACTION\tITEM\tRECIPIENT\tQUANTITY\tMISSING\tDETAILS\n14 Dec 2026, 1"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 990.046875,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nItem record\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 132,
+        "w": 312.078125,
+        "h": 36.59375,
+        "text": "Red LED"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel item-summary",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 178.75,
+        "text": "Available\n100 pcs\nUnavailable\n0 pcs\nStock type\nReturnable units\nLocation\nLab store"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 430.734375,
+        "w": 1136,
+        "h": 258.828125,
+        "text": "Borrower history\nBORROWER / ISSUE DATE\tISSUED\tRETURNED USABLE\tDAMAGED\tMISSING\tOUTSTANDING\tSTATUS\nNo "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 715.5625,
+        "w": 1136,
+        "h": 200.484375,
+        "text": "Transaction history\nDATE (IST) / STAFF\tACTION\tITEM\tRECIPIENT\tQUANTITY\tMISSING\tDETAILS\n14 Dec 2026, 1"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 990.046875,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "labels",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1000
+    ],
+    "react_size": [
+      1440,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nPrint labels\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 116,
+        "w": 555.671875,
+        "h": 36.59375,
+        "text": "Shared item-type labels"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nPrint labels\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 116,
+        "w": 555.671875,
+        "h": 36.59375,
+        "text": "Shared item-type labels"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "staff-requests",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1000
+    ],
+    "react_size": [
+      1440,
+      1000
+    ],
+    "different_pixels": 7e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nItem requests\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 137,
+        "w": 1136,
+        "h": 36.59375,
+        "text": "Item requests"
+      },
+      {
+        "tag": "FORM",
+        "cls": "search panel",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 77.5,
+        "text": "Pending\nIssued\nRejected\nCancelled\nAll requests\nSearch"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 325.484375,
+        "w": 1136,
+        "h": 416.296875,
+        "text": "REQ-CSE-000001\nComputer Science and Engineering\nPending\n\nDemo Student \u00b7 ROLL100\nComputer Science \u00b7 B"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 77,
+        "text": "Workspace\n/\nItem requests\nCSE\nC\ncse_staff\nLab staff"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 137,
+        "w": 1136,
+        "h": 36.59375,
+        "text": "Item requests"
+      },
+      {
+        "tag": "FORM",
+        "cls": "search panel",
+        "x": 270,
+        "y": 225.984375,
+        "w": 1136,
+        "h": 77.5,
+        "text": "Pending\nIssued\nRejected\nCancelled\nAll requests\nSearch"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 325.484375,
+        "w": 1136,
+        "h": 416.296875,
+        "text": "REQ-CSE-000001\nComputer Science and Engineering\nPending\n\nDemo Student \u00b7 ROLL100\nComputer Science \u00b7 B"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "requester",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1177
+    ],
+    "react_size": [
+      1440,
+      1177
+    ],
+    "different_pixels": 0.00055,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 79,
+        "text": "Workspace\n/\nAvailable items\nROLL100\nDS\nDemo Student\nRequester\n4\nCart"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 134,
+        "w": 287.9375,
+        "h": 36.59375,
+        "text": "Available items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "product-grid",
+        "x": 270,
+        "y": 384.265625,
+        "w": 1136,
+        "h": 666.75,
+        "text": "RETURNABLE UNITS\nKeyboard\nLab essentials\nTYP-000002\nCSE\n3 units available\nFew stocks\nQuantity (units"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1124.015625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 79,
+        "text": "Workspace\n/\nAvailable items\nROLL100\nDS\nDemo Student\nRequester\n4\nCart"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 134,
+        "w": 287.9375,
+        "h": 36.59375,
+        "text": "Available items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "product-grid",
+        "x": 270,
+        "y": 384.265625,
+        "w": 1136,
+        "h": 666.75,
+        "text": "RETURNABLE UNITS\nKeyboard\nLab essentials\nTYP-000002\nCSE\n3 units available\nFew stocks\nQuantity (units"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1124.015625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "cart",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1000
+    ],
+    "react_size": [
+      1440,
+      1000
+    ],
+    "different_pixels": 7e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 79,
+        "text": "Workspace\n/\nMy cart\nROLL100\nDS\nDemo Student\nRequester\n4\nCart"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 134,
+        "w": 359.5625,
+        "h": 36.59375,
+        "text": "My cart"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 324.765625,
+        "w": 1136,
+        "h": 193.09375,
+        "text": "ITEM / DEPARTMENT\tSHARED BARCODE\tINDIVIDUAL QUANTITY\tSTOCK CHECK\t\nRed LED\nCSE \u00b7 pcs\n\tTYP-000001\t\nQua"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel narrow",
+        "x": 478,
+        "y": 543.859375,
+        "w": 720,
+        "h": 271.21875,
+        "text": "Submit cart as a request\n\nPurpose / notes:\n\nSubmit cart request"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 79,
+        "text": "Workspace\n/\nMy cart\nROLL100\nDS\nDemo Student\nRequester\n4\nCart"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 134,
+        "w": 359.5625,
+        "h": 36.59375,
+        "text": "My cart"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 270,
+        "y": 324.765625,
+        "w": 1136,
+        "h": 193.09375,
+        "text": "ITEM / DEPARTMENT\tSHARED BARCODE\tINDIVIDUAL QUANTITY\tSTOCK CHECK\t\nRed LED\nCSE \u00b7 pcs\n\tTYP-000001\t\nQua"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel narrow",
+        "x": 478,
+        "y": 543.859375,
+        "w": 720,
+        "h": 271.21875,
+        "text": "Submit cart as a request\n\nPurpose / notes:\n\nSubmit cart request"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 947,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "requests",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1080
+    ],
+    "react_size": [
+      1440,
+      1080
+    ],
+    "different_pixels": 0.00034,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 79,
+        "text": "Workspace\n/\nMy requests\nROLL100\nDS\nDemo Student\nRequester\n4\nCart"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 134,
+        "w": 311.265625,
+        "h": 36.59375,
+        "text": "My requests"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 270.375,
+        "w": 1136,
+        "h": 328.265625,
+        "text": "REQ-ME-000002\nMechanical Engineering\nPending\nSubmitted 14 Dec 2026, 12:50 IST\nCancel request\nITEM / "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 624.640625,
+        "w": 1136,
+        "h": 328.265625,
+        "text": "REQ-CSE-000001\nComputer Science and Engineering\nPending\nSubmitted 14 Dec 2026, 12:50 IST\nCancel requ"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1026.90625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 79,
+        "text": "Workspace\n/\nMy requests\nROLL100\nDS\nDemo Student\nRequester\n4\nCart"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 270,
+        "y": 134,
+        "w": 311.265625,
+        "h": 36.59375,
+        "text": "My requests"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 270.375,
+        "w": 1136,
+        "h": 328.265625,
+        "text": "REQ-ME-000002\nMechanical Engineering\nPending\nSubmitted 14 Dec 2026, 12:50 IST\nCancel request\nITEM / "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 270,
+        "y": 624.640625,
+        "w": 1136,
+        "h": 328.265625,
+        "text": "REQ-CSE-000001\nComputer Science and Engineering\nPending\nSubmitted 14 Dec 2026, 12:50 IST\nCancel requ"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1026.90625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "new-request",
+    "width": 1440,
+    "original_size": [
+      1440,
+      1487
+    ],
+    "react_size": [
+      1440,
+      1487
+    ],
+    "different_pixels": 0.00015,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 79,
+        "text": "Workspace\n/\nCustom request\nROLL100\nDS\nDemo Student\nRequester\n4\nCart"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 151,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Request lab items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 262.375,
+        "w": 720,
+        "h": 1097.390625,
+        "text": "Item 1\n\nItem:\nSelect an in-stock item type\nKeyboard \u00b7 CSE \u00b7 TYP-000002 \u00b7 3 units\nRed LED \u00b7 CSE \u00b7 TYP"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1433.765625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": 0,
+        "y": 0,
+        "w": 235,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": 0,
+        "y": 873.015625,
+        "w": 235,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 236,
+        "y": 0,
+        "w": 1204,
+        "h": 79,
+        "text": "Workspace\n/\nCustom request\nROLL100\nDS\nDemo Student\nRequester\n4\nCart"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 478,
+        "y": 151,
+        "w": 720,
+        "h": 36.59375,
+        "text": "Request lab items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 478,
+        "y": 262.375,
+        "w": 720,
+        "h": 1097.390625,
+        "text": "Item 1\n\nItem:\nSelect an in-stock item type\nKeyboard \u00b7 CSE \u00b7 TYP-000002 \u00b7 3 units\nRed LED \u00b7 CSE \u00b7 TYP"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 236,
+        "y": 1433.765625,
+        "w": 1204,
+        "h": 53,
+        "text": "IIT Bhilai \u00b7 Lab operations\nInternal workspace \u00b7 All times IST"
+      }
+    ]
+  },
+  {
+    "page": "login",
+    "width": 390,
+    "original_size": [
+      390,
+      1000
+    ],
+    "react_size": [
+      390,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 89.734375,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "text": "A WORKSPACE FOR YOUR LABEvery item.Every issue.Accounted for.A clear view of lab stock, from the mom"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 22,
+        "y": 146.125,
+        "w": 346,
+        "h": 32.9375,
+        "text": "Sign in"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 22,
+        "y": 237.453125,
+        "w": 346,
+        "h": 222.1875,
+        "text": "Email or username:\n\nPassword:\n\nSign in to workspace"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 720.921875,
+        "w": 390,
+        "h": 47.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 89.734375,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "text": "A WORKSPACE FOR YOUR LABEvery item.Every issue.Accounted for.A clear view of lab stock, from the mom"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 22,
+        "y": 146.125,
+        "w": 346,
+        "h": 32.9375,
+        "text": "Sign in"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 22,
+        "y": 237.453125,
+        "w": 346,
+        "h": 222.1875,
+        "text": "Email or username:\n\nPassword:\n\nSign in to workspace"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 720.921875,
+        "w": 390,
+        "h": 47.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "staff-signup",
+    "width": 390,
+    "original_size": [
+      390,
+      1165
+    ],
+    "react_size": [
+      390,
+      1165
+    ],
+    "different_pixels": 0.00015,
+    "original_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 89.734375,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "text": "A WORKSPACE FOR YOUR LABEvery item.Every issue.Accounted for.A clear view of lab stock, from the mom"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 22,
+        "y": 146.125,
+        "w": 346,
+        "h": 32.9375,
+        "text": "Request a staff account"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 22,
+        "y": 260.84375,
+        "w": 346,
+        "h": 698.125,
+        "text": "Full name:\n\nEmail:\n\nDepartment:\nSelect department\nCSE \u2014 Computer Science and Engineering\nME \u2014 Mechan"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1116.75,
+        "w": 390,
+        "h": 47.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 89.734375,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "text": "A WORKSPACE FOR YOUR LABEvery item.Every issue.Accounted for.A clear view of lab stock, from the mom"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 22,
+        "y": 146.125,
+        "w": 346,
+        "h": 32.9375,
+        "text": "Request a staff account"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 22,
+        "y": 260.84375,
+        "w": 346,
+        "h": 698.125,
+        "text": "Full name:\n\nEmail:\n\nDepartment:\nSelect department\nCSE \u2014 Computer Science and Engineering\nME \u2014 Mechan"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1116.75,
+        "w": 390,
+        "h": 47.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "requester-signup",
+    "width": 390,
+    "original_size": [
+      390,
+      1361
+    ],
+    "react_size": [
+      390,
+      1361
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 89.734375,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "text": "A WORKSPACE FOR YOUR LABEvery item.Every issue.Accounted for.A clear view of lab stock, from the mom"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 22,
+        "y": 146.125,
+        "w": 346,
+        "h": 32.9375,
+        "text": "Create a requester account"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 22,
+        "y": 284.234375,
+        "w": 346,
+        "h": 889.3125,
+        "text": "Full name:\n\nRoll number:\n\nEmail:\n\nCourse:\nSelect course\nB.Tech\nM.Tech\n\nBranch / discipline:\nSelect a"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1313.328125,
+        "w": 390,
+        "h": 47.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 89.734375,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "text": "A WORKSPACE FOR YOUR LABEvery item.Every issue.Accounted for.A clear view of lab stock, from the mom"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 22,
+        "y": 146.125,
+        "w": 346,
+        "h": 32.9375,
+        "text": "Create a requester account"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 22,
+        "y": 284.234375,
+        "w": 346,
+        "h": 889.3125,
+        "text": "Full name:\n\nRoll number:\n\nEmail:\n\nCourse:\nSelect course\nB.Tech\nM.Tech\n\nBranch / discipline:\nSelect a"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1313.328125,
+        "w": 390,
+        "h": 47.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "signup-submitted",
+    "width": 390,
+    "original_size": [
+      390,
+      1000
+    ],
+    "react_size": [
+      390,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 89.734375,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "text": "A WORKSPACE FOR YOUR LABEvery item.Every issue.Accounted for.A clear view of lab stock, from the mom"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 22,
+        "y": 146.125,
+        "w": 346,
+        "h": 32.9375,
+        "text": "Request submitted"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 22,
+        "y": 204.0625,
+        "w": 346,
+        "h": 156.21875,
+        "text": "Pending approval\n\nYour staff account is awaiting superadmin approval. You can sign in with your emai"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 435.28125,
+        "w": 390,
+        "h": 47.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "ASIDE",
+        "cls": "auth-hero",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 89.734375,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "auth-hero-content",
+        "x": 0,
+        "y": 0,
+        "w": 0,
+        "h": 0,
+        "text": "A WORKSPACE FOR YOUR LABEvery item.Every issue.Accounted for.A clear view of lab stock, from the mom"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 22,
+        "y": 146.125,
+        "w": 346,
+        "h": 32.9375,
+        "text": "Request submitted"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 22,
+        "y": 204.0625,
+        "w": 346,
+        "h": 156.21875,
+        "text": "Pending approval\n\nYour staff account is awaiting superadmin approval. You can sign in with your emai"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 435.28125,
+        "w": 390,
+        "h": 47.796875,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "admin",
+    "width": 390,
+    "original_size": [
+      681,
+      3198
+    ],
+    "react_size": [
+      681,
+      3198
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Superadmin workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Administration\nA"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 303.296875,
+        "h": 32.9375,
+        "text": "Superadmin panel"
+      },
+      {
+        "tag": "DIV",
+        "cls": "stats",
+        "x": 17,
+        "y": 263.3125,
+        "w": 356,
+        "h": 268.65625,
+        "text": "Pending requests\n1\nWaiting for your review\nApproved staff\n2\n2 active \u00b7 0 deactivated\nRejected reques"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel direct-issue",
+        "x": 17,
+        "y": 556.96875,
+        "w": 356,
+        "h": 156.71875,
+        "text": "Issue stock directly\n\nNo incoming request required. Enter the borrower and scan a shared barcode onc"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 784.328125,
+        "w": 356,
+        "h": 338.5,
+        "text": "Pending approval\nApproved\nRejected\nDeactivated staff\nAll applications\nSearch\nNAME / EMAIL\tDEPARTMENT"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 1148.828125,
+        "w": 356,
+        "h": 410.296875,
+        "text": "Departments\n\nCreated departments appear immediately in staff signup and department assignment.\n\n+ Cr"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 1585.125,
+        "w": 356,
+        "h": 308.03125,
+        "text": "Courses\n\nManage the courses available to requesters and students.\n\n+ Add course\nCOURSE\tSTATUS\t\nB.Tec"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 1919.15625,
+        "w": 356,
+        "h": 410.40625,
+        "text": "Specializations\n\nEach specialization belongs to one course. Selection is optional for students.\n\n+ A"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 2355.5625,
+        "w": 356,
+        "h": 410.40625,
+        "text": "Academic branches / disciplines\n\nStudent branches are listed separately from inventory-owning depart"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 2791.96875,
+        "w": 356,
+        "h": 295.203125,
+        "text": "Existing staff accounts\n\nSuperadmins can access all departments. Other accounts need a department as"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 3148.171875,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Superadmin workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Administration\nA"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 303.296875,
+        "h": 32.9375,
+        "text": "Superadmin panel"
+      },
+      {
+        "tag": "DIV",
+        "cls": "stats",
+        "x": 17,
+        "y": 263.3125,
+        "w": 356,
+        "h": 268.65625,
+        "text": "Pending requests\n1\nWaiting for your review\nApproved staff\n2\n2 active \u00b7 0 deactivated\nRejected reques"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel direct-issue",
+        "x": 17,
+        "y": 556.96875,
+        "w": 356,
+        "h": 156.71875,
+        "text": "Issue stock directly\n\nNo incoming request required. Enter the borrower and scan a shared barcode onc"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 784.328125,
+        "w": 356,
+        "h": 338.5,
+        "text": "Pending approval\nApproved\nRejected\nDeactivated staff\nAll applications\nSearch\nNAME / EMAIL\tDEPARTMENT"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 1148.828125,
+        "w": 356,
+        "h": 410.296875,
+        "text": "Departments\n\nCreated departments appear immediately in staff signup and department assignment.\n\n+ Cr"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 1585.125,
+        "w": 356,
+        "h": 308.03125,
+        "text": "Courses\n\nManage the courses available to requesters and students.\n\n+ Add course\nCOURSE\tSTATUS\t\nB.Tec"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 1919.15625,
+        "w": 356,
+        "h": 410.40625,
+        "text": "Specializations\n\nEach specialization belongs to one course. Selection is optional for students.\n\n+ A"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 2355.5625,
+        "w": 356,
+        "h": 410.40625,
+        "text": "Academic branches / disciplines\n\nStudent branches are listed separately from inventory-owning depart"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 2791.96875,
+        "w": 356,
+        "h": 295.203125,
+        "text": "Existing staff accounts\n\nSuperadmins can access all departments. Other accounts need a department as"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 3148.171875,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "inventory",
+    "width": 390,
+    "original_size": [
+      390,
+      1371
+    ],
+    "react_size": [
+      390,
+      1371
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Inventory overview\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 334.203125,
+        "h": 32.9375,
+        "text": "Inventory"
+      },
+      {
+        "tag": "DIV",
+        "cls": "stats",
+        "x": 17,
+        "y": 259.8125,
+        "w": 356,
+        "h": 268.65625,
+        "text": "Available units\n103\nReady to issue\nOn loan\n0\nOutstanding with borrowers\nUnavailable units\n0\nDamaged "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel direct-issue",
+        "x": 17,
+        "y": 553.46875,
+        "w": 356,
+        "h": 156.71875,
+        "text": "Issue stock directly\n\nNo incoming request required. Enter the borrower and scan a shared barcode onc"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 736.1875,
+        "w": 356,
+        "h": 524.265625,
+        "text": "Stock by item type and department\n3 stock records\nAll permitted departments\nCSE\nSearch\nSHARED BARCOD"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1321.453125,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Inventory overview\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 334.203125,
+        "h": 32.9375,
+        "text": "Inventory"
+      },
+      {
+        "tag": "DIV",
+        "cls": "stats",
+        "x": 17,
+        "y": 259.8125,
+        "w": 356,
+        "h": 268.65625,
+        "text": "Available units\n103\nReady to issue\nOn loan\n0\nOutstanding with borrowers\nUnavailable units\n0\nDamaged "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel direct-issue",
+        "x": 17,
+        "y": 553.46875,
+        "w": 356,
+        "h": 156.71875,
+        "text": "Issue stock directly\n\nNo incoming request required. Enter the borrower and scan a shared barcode onc"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 736.1875,
+        "w": 356,
+        "h": 524.265625,
+        "text": "Stock by item type and department\n3 stock records\nAll permitted departments\nCSE\nSearch\nSHARED BARCOD"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1321.453125,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "receive",
+    "width": 390,
+    "original_size": [
+      390,
+      1260
+    ],
+    "react_size": [
+      390,
+      1260
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Receive stock\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 133,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Receive stock"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 240.71875,
+        "w": 356,
+        "h": 908.78125,
+        "text": "Department:\n---------\nCSE \u2014 Computer Science and Engineering\nStock is restricted to your assigned de"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1210.5,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Receive stock\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 133,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Receive stock"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 240.71875,
+        "w": 356,
+        "h": 908.78125,
+        "text": "Department:\n---------\nCSE \u2014 Computer Science and Engineering\nStock is restricted to your assigned de"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1210.5,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "issue",
+    "width": 390,
+    "original_size": [
+      390,
+      1334
+    ],
+    "react_size": [
+      390,
+      1334
+    ],
+    "different_pixels": 2e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Issue items\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 133,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Issue items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 263.109375,
+        "w": 356,
+        "h": 960.28125,
+        "text": "Scan or type a barcode\nAdd to list\nEach scan adds one unit, including repeated scans. Review the qua"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1284.390625,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Issue items\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 133,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Issue items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 263.109375,
+        "w": 356,
+        "h": 960.28125,
+        "text": "Scan or type a barcode\nAdd to list\nEach scan adds one unit, including repeated scans. Review the qua"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1284.390625,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "repair",
+    "width": 390,
+    "original_size": [
+      390,
+      1000
+    ],
+    "react_size": [
+      390,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Release repaired stock\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 133,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Release repaired stock"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 240.71875,
+        "w": 356,
+        "h": 514.734375,
+        "text": "Department:\n---------\nCSE \u2014 Computer Science and Engineering\nStock is restricted to your assigned de"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 950.609375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Release repaired stock\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 133,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Release repaired stock"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 240.71875,
+        "w": 356,
+        "h": 514.734375,
+        "text": "Department:\n---------\nCSE \u2014 Computer Science and Engineering\nStock is restricted to your assigned de"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 950.609375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "returns",
+    "width": 390,
+    "original_size": [
+      390,
+      1000
+    ],
+    "react_size": [
+      390,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Accept return\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Accept return"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 222.5,
+        "w": 356,
+        "h": 346.1875,
+        "text": "Find open issues\nITEM / DEPARTMENT\tBORROWER\tISSUED\tOUTSTANDING\tACTION\nNo open issues match. Closed i"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 950.609375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Accept return\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Accept return"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 222.5,
+        "w": 356,
+        "h": 346.1875,
+        "text": "Find open issues\nITEM / DEPARTMENT\tBORROWER\tISSUED\tOUTSTANDING\tACTION\nNo open issues match. Closed i"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 950.609375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "history",
+    "width": 390,
+    "original_size": [
+      390,
+      1260
+    ],
+    "react_size": [
+      390,
+      1260
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Transaction history\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 121,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Transaction history"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 251.109375,
+        "w": 356,
+        "h": 898.203125,
+        "text": "Search\nDATE (IST) / STAFF\tACTION\tITEM\tRECIPIENT\tQUANTITY\tMISSING\tDETAILS\n14 Dec 2026, 12:50\nadmin@ex"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1210.3125,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Transaction history\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 121,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Transaction history"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 251.109375,
+        "w": 356,
+        "h": 898.203125,
+        "text": "Search\nDATE (IST) / STAFF\tACTION\tITEM\tRECIPIENT\tQUANTITY\tMISSING\tDETAILS\n14 Dec 2026, 12:50\nadmin@ex"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1210.3125,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "catalog",
+    "width": 390,
+    "original_size": [
+      390,
+      1575
+    ],
+    "react_size": [
+      390,
+      1575
+    ],
+    "different_pixels": 7e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Catalog & recipients\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Catalog & recipients"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 276,
+        "w": 356,
+        "h": 407.609375,
+        "text": "Components & stock alerts\nCOMPONENT\tSTOCK TYPE\tAVAILABLE\tON LOAN\tUNAVAILABLE UNITS\tMINIMUM / ALERT\tS"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 709.609375,
+        "w": 356,
+        "h": 137.9375,
+        "text": "Departments\nCSE \u00b7 Computer Science and Engineering"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 873.546875,
+        "w": 356,
+        "h": 187.125,
+        "text": "Categories\n+ Add category\n\nAdd categories such as Electronic Components or Computing Hardware."
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 1206.484375,
+        "w": 356,
+        "h": 257.890625,
+        "text": "Search recipients\nROLL / EMPLOYEE ID\tNAME\tDEPARTMENT\tEMAIL\tHISTORY\t\nROLL100\tDemo Student\t\u2014\tstudent@e"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1525.375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Catalog & recipients\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Catalog & recipients"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 276,
+        "w": 356,
+        "h": 407.609375,
+        "text": "Components & stock alerts\nCOMPONENT\tSTOCK TYPE\tAVAILABLE\tON LOAN\tUNAVAILABLE UNITS\tMINIMUM / ALERT\tS"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 709.609375,
+        "w": 356,
+        "h": 137.9375,
+        "text": "Departments\nCSE \u00b7 Computer Science and Engineering"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 873.546875,
+        "w": 356,
+        "h": 187.125,
+        "text": "Categories\n+ Add category\n\nAdd categories such as Electronic Components or Computing Hardware."
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 1206.484375,
+        "w": 356,
+        "h": 257.890625,
+        "text": "Search recipients\nROLL / EMPLOYEE ID\tNAME\tDEPARTMENT\tEMAIL\tHISTORY\t\nROLL100\tDemo Student\t\u2014\tstudent@e"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1525.375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "item-editor",
+    "width": 390,
+    "original_size": [
+      390,
+      1311
+    ],
+    "react_size": [
+      390,
+      1311
+    ],
+    "different_pixels": 2e-05,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Edit catalog record\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 133,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Edit component"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 263.109375,
+        "w": 356,
+        "h": 937.390625,
+        "text": "Name:\n\nStock type:\nReturnable units\nConsumable (used up on issue)\n\nDepartment:\n---------\nCSE \u2014 Compu"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1261.5,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Edit catalog record\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 133,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Edit component"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 263.109375,
+        "w": 356,
+        "h": 937.390625,
+        "text": "Name:\n\nStock type:\nReturnable units\nConsumable (used up on issue)\n\nDepartment:\n---------\nCSE \u2014 Compu"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1261.5,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "item-detail",
+    "width": 390,
+    "original_size": [
+      390,
+      1329
+    ],
+    "react_size": [
+      390,
+      1329
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Item record\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 267.5,
+        "h": 32.9375,
+        "text": "Red LED"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel item-summary",
+        "x": 17,
+        "y": 260.3125,
+        "w": 356,
+        "h": 364.296875,
+        "text": "Available\n100 pcs\nUnavailable\n0 pcs\nStock type\nReturnable units\nLocation\nLab store"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 650.609375,
+        "w": 356,
+        "h": 248.828125,
+        "text": "Borrower history\nBORROWER / ISSUE DATE\tISSUED\tRETURNED USABLE\tDAMAGED\tMISSING\tOUTSTANDING\tSTATUS\nNo "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 925.4375,
+        "w": 356,
+        "h": 293.21875,
+        "text": "Transaction history\nDATE (IST) / STAFF\tACTION\tITEM\tRECIPIENT\tQUANTITY\tMISSING\tDETAILS\n14 Dec 2026, 1"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1279.65625,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Item record\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 119.1875,
+        "w": 267.5,
+        "h": 32.9375,
+        "text": "Red LED"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel item-summary",
+        "x": 17,
+        "y": 260.3125,
+        "w": 356,
+        "h": 364.296875,
+        "text": "Available\n100 pcs\nUnavailable\n0 pcs\nStock type\nReturnable units\nLocation\nLab store"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 650.609375,
+        "w": 356,
+        "h": 248.828125,
+        "text": "Borrower history\nBORROWER / ISSUE DATE\tISSUED\tRETURNED USABLE\tDAMAGED\tMISSING\tOUTSTANDING\tSTATUS\nNo "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 925.4375,
+        "w": 356,
+        "h": 293.21875,
+        "text": "Transaction history\nDATE (IST) / STAFF\tACTION\tITEM\tRECIPIENT\tQUANTITY\tMISSING\tDETAILS\n14 Dec 2026, 1"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1279.65625,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "labels",
+    "width": 390,
+    "original_size": [
+      390,
+      1000
+    ],
+    "react_size": [
+      390,
+      1000
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Print labels\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 100,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Shared item-type labels"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 950.609375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Print labels\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 100,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Shared item-type labels"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 950.609375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "staff-requests",
+    "width": 390,
+    "original_size": [
+      390,
+      1042
+    ],
+    "react_size": [
+      390,
+      1042
+    ],
+    "different_pixels": 0.00017,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Item requests\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 121,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Item requests"
+      },
+      {
+        "tag": "FORM",
+        "cls": "search panel",
+        "x": 17,
+        "y": 251.109375,
+        "w": 356,
+        "h": 121.5,
+        "text": "Pending\nIssued\nRejected\nCancelled\nAll requests\nSearch"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 394.609375,
+        "w": 356,
+        "h": 536.890625,
+        "text": "REQ-CSE-000001\nComputer Science and Engineering\nPending\n\nDemo Student \u00b7 ROLL100\nComputer Science \u00b7 B"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 992.5,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Staff workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 70,
+        "text": "Item requests\nC"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 121,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Item requests"
+      },
+      {
+        "tag": "FORM",
+        "cls": "search panel",
+        "x": 17,
+        "y": 251.109375,
+        "w": 356,
+        "h": 121.5,
+        "text": "Pending\nIssued\nRejected\nCancelled\nAll requests\nSearch"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 394.609375,
+        "w": 356,
+        "h": 536.890625,
+        "text": "REQ-CSE-000001\nComputer Science and Engineering\nPending\n\nDemo Student \u00b7 ROLL100\nComputer Science \u00b7 B"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 992.5,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "requester",
+    "width": 390,
+    "original_size": [
+      390,
+      1947
+    ],
+    "react_size": [
+      390,
+      1947
+    ],
+    "different_pixels": 0.00044,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 73,
+        "text": "Available items\nDS\n4"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 122.1875,
+        "w": 246.796875,
+        "h": 32.9375,
+        "text": "Available items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "product-grid",
+        "x": 17,
+        "y": 503.859375,
+        "w": 356,
+        "h": 1333.5,
+        "text": "RETURNABLE UNITS\nKeyboard\nLab essentials\nTYP-000002\nCSE\n3 units available\nFew stocks\nQuantity (units"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1897.359375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 73,
+        "text": "Available items\nDS\n4"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 122.1875,
+        "w": 246.796875,
+        "h": 32.9375,
+        "text": "Available items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "product-grid",
+        "x": 17,
+        "y": 503.859375,
+        "w": 356,
+        "h": 1333.5,
+        "text": "RETURNABLE UNITS\nKeyboard\nLab essentials\nTYP-000002\nCSE\n3 units available\nFew stocks\nQuantity (units"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1897.359375,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "cart",
+    "width": 390,
+    "original_size": [
+      390,
+      1005
+    ],
+    "react_size": [
+      390,
+      1005
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 73,
+        "text": "My cart\nDS\n4"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 122.1875,
+        "w": 308.1875,
+        "h": 32.9375,
+        "text": "My cart"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 421.265625,
+        "w": 356,
+        "h": 204.140625,
+        "text": "ITEM / DEPARTMENT\tSHARED BARCODE\tINDIVIDUAL QUANTITY\tSTOCK CHECK\t\nRed LED\nCSE \u00b7 pcs\n\tTYP-000001\t\nQua"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel narrow",
+        "x": 17,
+        "y": 651.40625,
+        "w": 356,
+        "h": 257.21875,
+        "text": "Submit cart as a request\n\nPurpose / notes:\n\nSubmit cart request"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 955.625,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 73,
+        "text": "My cart\nDS\n4"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 122.1875,
+        "w": 308.1875,
+        "h": 32.9375,
+        "text": "My cart"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel",
+        "x": 17,
+        "y": 421.265625,
+        "w": 356,
+        "h": 204.140625,
+        "text": "ITEM / DEPARTMENT\tSHARED BARCODE\tINDIVIDUAL QUANTITY\tSTOCK CHECK\t\nRed LED\nCSE \u00b7 pcs\n\tTYP-000001\t\nQua"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel narrow",
+        "x": 17,
+        "y": 651.40625,
+        "w": 356,
+        "h": 257.21875,
+        "text": "Submit cart as a request\n\nPurpose / notes:\n\nSubmit cart request"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 955.625,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "requests",
+    "width": 390,
+    "original_size": [
+      390,
+      1211
+    ],
+    "react_size": [
+      390,
+      1211
+    ],
+    "different_pixels": 0.00032,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 73,
+        "text": "My requests\nDS\n4"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 122.1875,
+        "w": 266.796875,
+        "h": 32.9375,
+        "text": "My requests"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 328.09375,
+        "w": 356,
+        "h": 373.265625,
+        "text": "REQ-ME-000002\nMechanical Engineering\nPending\nSubmitted 14 Dec 2026, 12:50 IST\nCancel request\nITEM / "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 727.359375,
+        "w": 356,
+        "h": 373.265625,
+        "text": "REQ-CSE-000001\nComputer Science and Engineering\nPending\nSubmitted 14 Dec 2026, 12:50 IST\nCancel requ"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1161.625,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 73,
+        "text": "My requests\nDS\n4"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 122.1875,
+        "w": 266.796875,
+        "h": 32.9375,
+        "text": "My requests"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 328.09375,
+        "w": 356,
+        "h": 373.265625,
+        "text": "REQ-ME-000002\nMechanical Engineering\nPending\nSubmitted 14 Dec 2026, 12:50 IST\nCancel request\nITEM / "
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel spares",
+        "x": 17,
+        "y": 727.359375,
+        "w": 356,
+        "h": 373.265625,
+        "text": "REQ-CSE-000001\nComputer Science and Engineering\nPending\nSubmitted 14 Dec 2026, 12:50 IST\nCancel requ"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1161.625,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  },
+  {
+    "page": "new-request",
+    "width": 390,
+    "original_size": [
+      390,
+      1495
+    ],
+    "react_size": [
+      390,
+      1495
+    ],
+    "different_pixels": 0.0,
+    "original_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 73,
+        "text": "Custom request\nDS\n4"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 136,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Request lab items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 266.109375,
+        "w": 356,
+        "h": 1118.578125,
+        "text": "Item 1\n\nItem:\nSelect an in-stock item type\nKeyboard \u00b7 CSE \u00b7 TYP-000002 \u00b7 3 units\nRed LED \u00b7 CSE \u00b7 TYP"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1445.6875,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ],
+    "react_boxes": [
+      {
+        "tag": "DIV",
+        "cls": "sidebar-brand",
+        "x": -260,
+        "y": 0,
+        "w": 259,
+        "h": 91,
+        "text": "Lab Inventory\nIIT BHILAI"
+      },
+      {
+        "tag": "DIV",
+        "cls": "sidebar-bottom",
+        "x": -260,
+        "y": 872.015625,
+        "w": 259,
+        "h": 126.984375,
+        "text": "Requester workspace\nSign out\nIndian Institute of Technology Bhilai"
+      },
+      {
+        "tag": "HEADER",
+        "cls": "topbar",
+        "x": 0,
+        "y": 0,
+        "w": 390,
+        "h": 73,
+        "text": "Custom request\nDS\n4"
+      },
+      {
+        "tag": "H1",
+        "cls": "",
+        "x": 17,
+        "y": 136,
+        "w": 356,
+        "h": 32.9375,
+        "text": "Request lab items"
+      },
+      {
+        "tag": "SECTION",
+        "cls": "panel form-panel",
+        "x": 17,
+        "y": 266.109375,
+        "w": 356,
+        "h": 1118.578125,
+        "text": "Item 1\n\nItem:\nSelect an in-stock item type\nKeyboard \u00b7 CSE \u00b7 TYP-000002 \u00b7 3 units\nRed LED \u00b7 CSE \u00b7 TYP"
+      },
+      {
+        "tag": "FOOTER",
+        "cls": "workspace-footer",
+        "x": 0,
+        "y": 1445.6875,
+        "w": 390,
+        "h": 49.390625,
+        "text": "IIT Bhilai \u00b7 Lab operations"
+      }
+    ]
+  }
+]

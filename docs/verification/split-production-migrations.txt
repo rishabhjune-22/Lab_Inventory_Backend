@@ -1,0 +1,10 @@
+ Container lab_inventory_rest-backend-run-6423baa6e04b Creating 
+ Container lab_inventory_rest-backend-run-6423baa6e04b Created 
+Waiting for PostgreSQL...
+PostgreSQL is ready.
+
+0 static files copied to '/app/staticfiles', 160 unmodified, 151 post-processed.
+Operations to perform:
+  Apply all migrations: accounts, admin, auth, contenttypes, inventory, requisitions, scanner, sessions
+Running migrations:
+  No migrations to apply.

@@ -1,0 +1,14 @@
+ Network lab_inventory_rest_app Creating 
+ Network lab_inventory_rest_app Created 
+ Container lab_inventory_rest-backend-run-be062b20761f Creating 
+ Container lab_inventory_rest-backend-run-be062b20761f Created 
+Found 139 test(s).
+Creating test database for alias 'default'...
+Destroying old test database for alias 'default'...
+System check identified no issues (0 silenced).
+...................................................................................................................................s....s.s
+----------------------------------------------------------------------
+Ran 139 tests in 46.766s
+
+OK (skipped=3)
+Destroying test database for alias 'default'...

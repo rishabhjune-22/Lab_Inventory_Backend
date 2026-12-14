@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "Frontend, proxied API, direct backend, Django admin and original port-8000 fallback return HTTP 200",
+    "Unknown API resources return JSON 404, not the SPA index",
+    "Existing production superadmin session works through React/Nginx; no account or password changes",
+    "Production inventory REST endpoint and React inventory screen work, including the existing empty-stock state",
+    "Direct links and browser refresh work on React routes",
+    "Django admin is accessible using the same authenticated session through the frontend proxy",
+    "No JavaScript errors; no inventory or request mutations performed"
+  ],
+  "javascript_errors": [],
+  "frontend": "http://10.10.218.119:7000",
+  "backend": "http://10.10.218.119:7001"
+}

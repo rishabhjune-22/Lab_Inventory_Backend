@@ -2,6 +2,8 @@
 
 Django + Django REST Framework API for the existing inventory application. The React frontend lives in [Lab_Inventory_Frontend](https://github.com/rishabhjune-22/Lab_Inventory_Frontend). Existing accounts, individual quantities, shared barcodes, department permissions, requests, carts, issues, returns and audit history are preserved. The backend retains the original production repository's Git history.
 
+Current release and test evidence: [production deployment report](docs/split-deployment-report.md).
+
 ## Local development
 
 ```sh
