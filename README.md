@@ -71,6 +71,8 @@ Requesters sign up with name, roll number, email, Course → Branch → optional
 
 Create departments in the superadmin panel. Staff signup asks name, email, department, designation and password; a superadmin approves staff before login. Login itself uses email/username and password only. Approved staff see only their assigned department. Superadmins manage all departments and staff assignments.
 
+In the superadmin staff list, rejected applications offer **Revert rejection & approve**. Approved staff offer **Deactivate account** / **Activate account**; the **Deactivated staff** filter finds inactive accounts. Deactivation revokes web and scanner sessions, and reactivation requires signing in again. Review and access actions retain the actor, date and notes in **Account history**. Existing reviews are preserved by the upgrade migration. These controls cannot change superadmin accounts.
+
 Superadmins maintain Courses, Academic branches and Specializations. Requester selection is synchronized Course → Branch → Specialization, with server-side validation of valid active combinations. Existing requester details and passwords are preserved.
 
 ```sh

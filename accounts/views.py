@@ -14,9 +14,9 @@ from inventory.forms import DepartmentForm
 from inventory.models import Department
 from inventory.services import save_catalog
 from inventory.views import apply_action
-from .forms import RequesterSignupForm, StaffAuthenticationForm, StaffReviewForm, StaffSignupForm
+from .forms import RequesterSignupForm, StaffAccountActionForm, StaffAuthenticationForm, StaffReviewForm, StaffSignupForm
 from .models import AcademicBranch, Course, Specialization, StaffProfile
-from .services import home_url_name, require_superadmin, review_signup, submit_requester_signup, submit_signup
+from .services import home_url_name, manage_staff_account, require_superadmin, review_signup, submit_requester_signup, submit_signup
 
 
 class StaffLoginView(LoginView):
@@ -61,18 +61,25 @@ def signup_done(request):
 @superadmin_only
 def superadmin(request):
     status = request.GET.get('status', StaffProfile.Status.PENDING)
-    if status not in [*StaffProfile.Status.values, 'all']:
+    if status not in [*StaffProfile.Status.values, 'all', 'inactive']:
         status = StaffProfile.Status.PENDING
-    profiles = StaffProfile.objects.select_related('user', 'department', 'reviewed_by')
-    if status != 'all':
+    profiles = StaffProfile.objects.select_related('user', 'department', 'reviewed_by').prefetch_related('account_actions__actor')
+    if status == 'inactive':
+        profiles = profiles.filter(status=StaffProfile.Status.APPROVED, user__is_active=False)
+    elif status != 'all':
         profiles = profiles.filter(status=status)
     q = request.GET.get('q', '').strip()
     if q:
         profiles = profiles.filter(Q(full_name__icontains=q) | Q(email__icontains=q) | Q(designation__icontains=q) | Q(department__name__icontains=q))
+    page = Paginator(profiles, 25).get_page(request.GET.get('page'))
+    for profile in page:
+        profile.access_form = StaffAccountActionForm()
     return render(request, 'accounts/superadmin.html', {
-        'page': Paginator(profiles, 25).get_page(request.GET.get('page')), 'q': q, 'status': status,
+        'page': page, 'q': q, 'status': status,
         'counts': {value: StaffProfile.objects.filter(status=value).count() for value in StaffProfile.Status.values},
-        'statuses': StaffProfile.Status.choices, 'departments': Department.objects.all(),
+        'statuses': [*StaffProfile.Status.choices, ('inactive', 'Deactivated staff')], 'departments': Department.objects.all(),
+        'active_staff_count': StaffProfile.objects.filter(status='approved', user__is_active=True).count(),
+        'inactive_staff_count': StaffProfile.objects.filter(status='approved', user__is_active=False).count(),
         'academic_branches': AcademicBranch.objects.select_related('department'), 'courses': Course.objects.all(), 'specializations': Specialization.objects.select_related('course'),
         'unassigned_staff': get_user_model().objects.filter(is_staff=True, staff_profile__isnull=True).order_by('username'),
     })
@@ -96,6 +103,27 @@ def superadmin_review(request, pk):
     else:
         messages.error(request, 'Choose approve or reject and keep review notes within 500 characters.')
     return redirect('superadmin')
+
+
+@superadmin_only
+@require_POST
+def superadmin_staff_access(request, pk):
+    profile = get_object_or_404(StaffProfile, pk=pk)
+    form = StaffAccountActionForm(request.POST)
+    if form.is_valid():
+        data = form.cleaned_data
+        try:
+            changed = manage_staff_account(request.user, profile.pk, data['action'], data['token'], data['notes'])
+        except (ValidationError, IntegrityError) as error:
+            messages.error(request, ' '.join(error.messages) if isinstance(error, ValidationError) else 'This action was already submitted. Refresh the staff list.')
+        except OperationalError:
+            messages.error(request, 'The system is busy. Please retry in a moment.')
+        else:
+            label = {'reapprove': 'approved', 'activate': 'activated', 'deactivate': 'deactivated'}[data['action']]
+            messages.success(request, f'{changed.full_name}: account {label}.')
+    else:
+        messages.error(request, 'Invalid account action. Refresh the staff list and try again.')
+    return redirect(reverse('superadmin') + '?status=all')
 
 
 @superadmin_only

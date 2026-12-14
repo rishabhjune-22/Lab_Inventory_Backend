@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 from inventory.models import Department
 
 
@@ -27,6 +28,25 @@ class StaffProfile(models.Model):
 
     def __str__(self):
         return f'{self.full_name} ({self.get_status_display()})'
+
+
+class StaffAccountAction(models.Model):
+    class Action(models.TextChoices):
+        APPROVE = 'approve', 'Approved application'
+        REJECT = 'reject', 'Rejected application'
+        REAPPROVE = 'reapprove', 'Approved previously rejected application'
+        ACTIVATE = 'activate', 'Activated account'
+        DEACTIVATE = 'deactivate', 'Deactivated account'
+
+    profile = models.ForeignKey(StaffProfile, on_delete=models.PROTECT, related_name='account_actions')
+    actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='staff_account_actions')
+    action = models.CharField(max_length=12, choices=Action.choices)
+    token = models.UUIDField(null=True, blank=True, unique=True)
+    notes = models.CharField(max_length=500, blank=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
 
 
 class RequesterProfile(models.Model):

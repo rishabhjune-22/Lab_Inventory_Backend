@@ -10,6 +10,7 @@ urlpatterns = [
     path('signup/submitted/', views.signup_done, name='signup_done'),
     path('superadmin/', views.superadmin, name='superadmin'),
     path('superadmin/staff/<int:pk>/review/', views.superadmin_review, name='superadmin_review'),
+    path('superadmin/staff/<int:pk>/access/', views.superadmin_staff_access, name='superadmin_staff_access'),
     path('superadmin/staff/<int:pk>/department/', views.staff_assignment, name='staff_assignment'),
     path('superadmin/education/<str:kind>/new/', views.education_option, name='education_add'),
     path('superadmin/education/<str:kind>/<int:pk>/', views.education_option, name='education_edit'),

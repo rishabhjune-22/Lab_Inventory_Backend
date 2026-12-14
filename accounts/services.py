@@ -3,7 +3,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
-from .models import StaffProfile
+from .models import StaffAccountAction, StaffProfile
 
 
 def require_superadmin(user):
@@ -46,6 +46,47 @@ def review_signup(admin, profile_id, decision, notes=''):
     profile.reviewed_at = timezone.now()
     profile.review_notes = notes
     profile.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_notes'])
+    StaffAccountAction.objects.create(profile=profile, actor=admin, action=decision, notes=notes, created_at=profile.reviewed_at)
+    return profile
+
+
+@transaction.atomic
+def manage_staff_account(admin, profile_id, action, token, notes=''):
+    require_superadmin(admin)
+    profile = StaffProfile.objects.select_for_update().get(pk=profile_id)
+    user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
+    if user.is_superuser or user.pk == admin.pk:
+        raise ValidationError('Superadmin accounts cannot be changed through staff management.')
+    if not token or StaffAccountAction.objects.filter(token=token).exists():
+        raise ValidationError('This action was already submitted. Refresh the staff list.')
+    if action == 'reapprove':
+        if profile.status != StaffProfile.Status.REJECTED:
+            raise ValidationError('Only a rejected staff application can be approved again.')
+        profile.status = StaffProfile.Status.APPROVED
+        profile.reviewed_by = admin
+        profile.reviewed_at = timezone.now()
+        profile.review_notes = notes
+        profile.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_notes'])
+        user.is_active = user.is_staff = True
+    elif action in ('activate', 'deactivate'):
+        if profile.status != StaffProfile.Status.APPROVED or not user.is_staff:
+            raise ValidationError('Only an approved staff account can be activated or deactivated.')
+        desired = action == 'activate'
+        if user.is_active == desired:
+            raise ValidationError('The account is already in that state. Refresh the staff list.')
+        user.is_active = desired
+    else:
+        raise ValidationError('Choose a valid staff account action.')
+    user.save(update_fields=['is_active', 'is_staff'])
+    StaffAccountAction.objects.create(profile=profile, actor=admin, action=action, token=token, notes=notes)
+    if action == 'deactivate':
+        from django.contrib.sessions.models import Session
+        from scanner.models import ScannerSession
+        ScannerSession.objects.filter(device__user=user, active=True).update(active=False)
+        # Remove this user's sessions so activation requires a fresh login.
+        for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+            if str(session.get_decoded().get('_auth_user_id')) == str(user.pk):
+                session.delete()
     return profile
 
 

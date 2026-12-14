@@ -66,6 +66,8 @@ class StaffAuthenticationForm(AuthenticationForm):
                         'Your staff account is not approved yet. It must be approved first by a superadmin before you can sign in.',
                         code='staff_not_approved',
                     )
+                if profile and profile.status == StaffProfile.Status.APPROVED and not user.is_active and user.check_password(password):
+                    return ValidationError('Your staff account has been deactivated. Please contact the superadmin.', code='staff_deactivated')
         return super().get_invalid_login_error()
 
     def confirm_login_allowed(self, user):
@@ -79,6 +81,11 @@ class StaffAuthenticationForm(AuthenticationForm):
 class StaffReviewForm(forms.Form):
     decision = forms.ChoiceField(choices=[('approve', 'Approve'), ('reject', 'Reject')])
     notes = forms.CharField(max_length=500, required=False, label='Review notes', widget=forms.Textarea(attrs={'rows': 2}))
+
+
+class StaffAccountActionForm(ActionForm):
+    action = forms.ChoiceField(choices=[('reapprove', 'Approve rejected staff'), ('activate', 'Activate account'), ('deactivate', 'Deactivate account')])
+    notes = forms.CharField(max_length=500, required=False)
 
 
 class RequesterSignupForm(StaffSignupForm):
