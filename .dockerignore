@@ -23,3 +23,8 @@ mobile/
 *.aab
 .gradle/
 BAG-0001.svg
+
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+.venv-local/

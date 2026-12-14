@@ -1,23 +1,24 @@
 import os
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlparse
+from dotenv import load_dotenv
+from .config import database_config, env_list
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# Shell/container variables take precedence over the local configuration file.
+load_dotenv(BASE_DIR / '.env', override=False)
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'local-pilot-only-change-before-deployment-iit-bhilai')
 DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
-ALLOWED_HOSTS = os.getenv(
-    "DJANGO_ALLOWED_HOSTS", ""
-).split(",")
-
-CSRF_TRUSTED_ORIGINS = os.getenv(
-    "DJANGO_CSRF_TRUSTED_ORIGINS", ""
-).split(",")
+ALLOWED_HOSTS = env_list(os.environ, 'DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1,[::1]')
+CSRF_TRUSTED_ORIGINS = env_list(os.environ, 'DJANGO_CSRF_TRUSTED_ORIGINS')
+USE_WHITENOISE = os.environ.get('DJANGO_USE_WHITENOISE', '0' if DEBUG else '1') == '1'
 
 if os.environ.get('DJANGO_BEHIND_PROXY', '0') == '1':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 INSTALLED_APPS = [
     'django.contrib.admin',
+    'rest_framework',
+    'portal',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
@@ -31,7 +32,6 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -39,6 +39,9 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+if USE_WHITENOISE:
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
 
 ROOT_URLCONF = 'lab.urls'
 TEMPLATES = [
@@ -61,17 +64,7 @@ WSGI_APPLICATION = 'lab.wsgi.application'
 
 
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("POSTGRES_DB"),
-        "USER": os.getenv("POSTGRES_USER"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD"),
-        "HOST": os.getenv("POSTGRES_HOST", "db"),
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
-        "CONN_MAX_AGE": 60,
-    }
-}
+DATABASES = {'default': database_config(os.environ, BASE_DIR)}
 
 AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
@@ -86,7 +79,8 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+    'staticfiles': {'BACKEND': ('whitenoise.storage.CompressedStaticFilesStorage'
+                                if USE_WHITENOISE else 'django.contrib.staticfiles.storage.StaticFilesStorage')},
 }
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -95,3 +89,21 @@ LOGIN_REDIRECT_URL = 'inventory'
 LOGOUT_REDIRECT_URL = 'login'
 
 AUTHENTICATION_BACKENDS = ['accounts.backends.EmailOrUsernameBackend']
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
+    'DEFAULT_PARSER_CLASSES': ['rest_framework.parsers.JSONParser'],
+    'DEFAULT_SCHEMA_CLASS': 'rest_framework.schemas.openapi.AutoSchema',
+}
+
+# Vite emits content-hashed assets. Django/WhiteNoise and Nginx serve the same files.
+PORTAL_FRONTEND_DIST = Path(os.environ.get('PORTAL_FRONTEND_DIST', BASE_DIR / 'frontend' / 'dist'))
+if PORTAL_FRONTEND_DIST.exists():
+    STATICFILES_DIRS = [('portal', PORTAL_FRONTEND_DIST)]
+
+CSRF_FAILURE_VIEW = 'portal.csrf.failure'
+
+# Separate Docker frontend; leave empty to serve the local bundled React build.
+PORTAL_FRONTEND_URL = os.environ.get("PORTAL_FRONTEND_URL", "").rstrip("/")

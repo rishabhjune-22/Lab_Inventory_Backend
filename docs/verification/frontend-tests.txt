@@ -1,0 +1,11 @@
+$ vitest run
+
+ RUN  v3.2.7 /home/alpha/Projects/Inventory/frontend
+
+ ✓ src/api.test.ts (8 tests) 16ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  02:00:20
+   Duration  485ms (transform 91ms, setup 0ms, collect 79ms, tests 16ms, environment 0ms, prepare 163ms)
+

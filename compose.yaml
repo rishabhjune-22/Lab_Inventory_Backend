@@ -1,0 +1,46 @@
+name: lab_inventory_rest
+services:
+  backend:
+    image: lab-inventory-backend:${RELEASE_TAG:-local}
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DJANGO_DB_ENGINE: postgresql
+      DJANGO_DEBUG: "0"
+      DJANGO_USE_WHITENOISE: "1"
+      PORTAL_FRONTEND_URL: ${PORTAL_FRONTEND_URL:-http://10.10.218.119:7000}
+      # Apply migrations explicitly after taking a database backup.
+      RUN_MIGRATIONS: "0"
+    ports:
+      - "7001:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/portal/v1/session/',timeout=5).close()"]
+      interval: 15s
+      timeout: 6s
+      retries: 4
+      start_period: 30s
+    networks:
+      - app
+      - production_database
+
+  frontend:
+    image: lab-inventory-frontend:${RELEASE_TAG:-local}
+    build:
+      context: ../Lab_Inventory_Frontend
+    restart: unless-stopped
+    environment:
+      BACKEND_UPSTREAM: backend:8000
+    ports:
+      - "7000:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - app
+
+networks:
+  app:
+  production_database:
+    external: true
+    name: ${PRODUCTION_DATABASE_NETWORK:-lab_inventory_inventory_network}

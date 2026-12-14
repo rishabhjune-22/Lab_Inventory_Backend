@@ -1,0 +1,27 @@
+{
+  "checks": [
+    "Pending staff sees an explicit approval message",
+    "Rejected staff sees the rejection message",
+    "Superadmin reapproves rejected staff and preserves original audit",
+    "Course creation and branch mapping through REST",
+    "Staff inventory is restricted to the saved department",
+    "100 incoming pieces produce one shared printable Code 39 label",
+    "Repeated scanner Enter adds units and issues atomically",
+    "Incomplete final return records shortage and closes issue; searchable audit remains",
+    "Out-of-stock actions are disabled and stock badges remain visible",
+    "Cart autosaves 19+ quantities and keeps stock indicators during increment",
+    "Failed cart autosave blocks checkout and retry preserves stock indicators",
+    "One cart submission splits into department-specific request references",
+    "Requester cancels selected individual units without changing stock",
+    "Cancel all closes pending requests while retaining history",
+    "Custom multi-line request selects in-stock items and splits by department",
+    "Immediate single-item request works independently of the cart",
+    "Staff fulfills a request, returns damaged equipment and releases repaired units",
+    "Lost successful issue response freezes the draft; retry cannot deduct stock twice",
+    "Deactivation invalidates existing browser access; reactivation requires fresh login",
+    "Mobile requester signup synchronizes course, branch and specialization and logs in immediately",
+    "All browser mutations use REST JSON endpoints; no legacy form submissions or JS exceptions"
+  ],
+  "javascript_errors": [],
+  "rest_mutations": 32
+}

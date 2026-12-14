@@ -1,0 +1,275 @@
+from datetime import timedelta
+from uuid import uuid4
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from rest_framework.test import APIClient
+from accounts.models import AcademicBranch, Course, Specialization, StaffProfile, StaffAccountAction
+from accounts.services import submit_signup, submit_requester_signup, review_signup
+from inventory.models import Borrowing, Component, Department, Event
+from inventory.quantity import receive
+from inventory.test_support import make_staff
+from requisitions.models import Cart, StockRequest, RequestLine
+from .views import component_data
+
+BASE='/api/portal/v1/'
+
+class RestPortalTests(TestCase):
+    password='Rest-portal-test-password-2026'
+    def setUp(self):
+        self.admin=get_user_model().objects.create_superuser('rest-admin',email='rest-admin@example.test',password=self.password)
+        self.staff=make_staff('rest-staff',self.password)
+        self.department=self.staff.staff_profile.department
+        self.other_dept=Department.objects.create(code='OTHER',name='Other laboratory')
+        self.other=make_staff('rest-other',self.password,self.other_dept)
+        self.led=receive(self.staff,uuid4(),'Red LED',100)
+        self.keyboard=receive(self.staff,uuid4(),'Keyboard',3,unit='units')
+        self.foreign=receive(self.other,uuid4(),'Red LED',50)
+        self.branch=AcademicBranch.objects.create(name='Computer Science',department=self.department)
+        self.course=Course.objects.create(name='B.Tech')
+        self.course.branches.add(self.branch)
+        self.specialization=Specialization.objects.create(name='AI',course=self.course,academic_branch=self.branch)
+        self.requester=submit_requester_signup('Test Student','ROLL01',self.branch,'student-rest@example.test',self.course,self.password,self.specialization).user
+        self.client=APIClient();self.client.force_login(self.staff)
+    def call(self,path,data=None,method='post'):
+        return getattr(self.client,method)(BASE+path,data or {},format='json')
+    def token(self,**kwargs):return {'token':str(uuid4()),**kwargs}
+    def login_as(self,user):self.client.force_login(user)
+    def issue(self,codes=None,roll='ROLL01'):
+        return self.call('stock/issue/',self.token(codes=codes or self.led.barcode,roll=roll,department=self.department.pk,remarks='test'))
+
+    def test_session_csrf_and_anonymous_access(self):
+        self.client.logout()
+        r=self.client.get(BASE+'session/');self.assertEqual(r.status_code,200);self.assertIsNone(r.json()['user']);self.assertTrue(r.json()['csrf'])
+        for path in ('inventory/','cart/','requests/','staff/','history/','catalog/component/','labels/?ids=1'):
+            self.assertEqual(self.client.get(BASE+path).status_code,403,path)
+        missing=self.client.get(BASE+'not-a-resource/')
+        self.assertEqual(missing.status_code,404)
+        self.assertEqual(missing.headers['Content-Type'],'application/json')
+        self.assertEqual(self.client.get(BASE+'options/').status_code,200)
+        self.assertEqual(self.client.get(BASE+'schemas/staff-signup/').status_code,200)
+        self.assertEqual(self.client.get(BASE+'schemas/receive/').status_code,403)
+
+    def test_real_login_requires_csrf_and_accepts_email(self):
+        c=APIClient(enforce_csrf_checks=True)
+        failed=c.post(BASE+'auth/login/',{'username':self.staff.email,'password':self.password},format='json')
+        self.assertEqual(failed.status_code,403)
+        self.assertEqual(failed.headers['Content-Type'],'application/json')
+        csrf=c.get(BASE+'session/').json()['csrf']
+        r=c.post(BASE+'auth/login/',{'username':self.staff.email.upper(),'password':self.password},format='json',HTTP_X_CSRFTOKEN=csrf,HTTP_HOST='testserver:8000',HTTP_ORIGIN='http://testserver:8000')
+        self.assertEqual(r.status_code,200,r.content);self.assertEqual(r.json()['user']['role'],'staff')
+        self.assertEqual(c.post(BASE+'stock/issue/',self.token(codes=self.led.barcode,roll='R01'),format='json').status_code,403)
+        csrf=c.get(BASE+'session/').json()['csrf']
+        self.assertEqual(c.post(BASE+'auth/logout/',{},format='json',HTTP_X_CSRFTOKEN=csrf).status_code,200)
+        self.assertIsNone(c.get(BASE+'session/').json()['user'])
+
+    def test_pending_rejected_and_inactive_login_messages(self):
+        p=submit_signup('Pending','pending-rest@example.test',self.department,'Assistant',self.password)
+        self.client.logout()
+        r=self.call('auth/login/',{'username':p.email,'password':self.password});self.assertEqual(r.status_code,400);self.assertIn('not approved yet',str(r.json()))
+        wrong=self.call('auth/login/',{'username':p.email,'password':'wrong'});self.assertNotIn('not approved yet',str(wrong.json()))
+        review_signup(self.admin,p.pk,'reject')
+        self.assertIn('application was rejected',str(self.call('auth/login/',{'username':p.email,'password':self.password}).json()))
+
+    def test_staff_signup_and_synchronized_requester_signup(self):
+        self.client.logout()
+        payload={'full_name':'New Staff','email':'new-rest@example.test','department':self.department.pk,'designation':'Assistant','password1':self.password,'password2':self.password,'is_superuser':True}
+        r=self.call('auth/signup/staff/',payload);self.assertEqual(r.status_code,201,r.content)
+        profile=StaffProfile.objects.get(email=payload['email']);self.assertFalse(profile.user.is_active);self.assertFalse(profile.user.is_superuser)
+        payload={'full_name':'New Student','roll_number':'ROLL02','email':'new-student-rest@example.test','course':self.course.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password}
+        r=self.call('auth/signup/requester/',payload);self.assertEqual(r.status_code,201,r.content);self.assertEqual(r.json()['user']['role'],'requester')
+        self.assertEqual(self.client.get(BASE+'session/').json()['user']['roll'],'ROLL02')
+
+    def test_requester_signup_rejects_wrong_course_branch_and_specialization(self):
+        self.client.logout();other=Course.objects.create(name='M.Tech')
+        r=self.call('auth/signup/requester/',{'full_name':'Bad branch','roll_number':'ROLL03','email':'bad-rest@example.test','course':other.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password})
+        self.assertEqual(r.status_code,400);self.assertFalse(get_user_model().objects.filter(email='bad-rest@example.test').exists())
+
+    def test_department_inventory_permissions_search_totals_and_schema(self):
+        r=self.client.get(BASE+'inventory/');ids=[x['id'] for x in r.json()['results']];self.assertNotIn(self.foreign.pk,ids);self.assertEqual(r.json()['totals']['available'],103)
+        self.assertEqual(self.client.get(BASE+f'inventory/{self.foreign.pk}/').status_code,404)
+        self.assertEqual(self.client.get(BASE+'inventory/?q='+self.led.barcode).json()['count'],1)
+        schema=self.client.get(BASE+'schemas/receive/').json()['fields'];dept=next(f for f in schema if f['name']=='department');self.assertTrue(dept['disabled'])
+        self.login_as(self.admin);self.assertEqual(self.client.get(BASE+'inventory/').json()['count'],3)
+        self.login_as(self.requester);self.assertEqual(self.client.get(BASE+'inventory/').json()['count'],3)
+        for path in ('history/','borrowings/','staff/','catalog/recipient/'):
+            self.assertEqual(self.client.get(BASE+path).status_code,403,path)
+
+    def test_receive_100_units_shared_label_and_duplicate_receipt(self):
+        data=self.token(name='BC547 transistor',quantity=100,stock_type='reusable',unit='pcs',condition='Good',location='Drawer',department=self.department.pk)
+        r=self.call('stock/receive/',data);self.assertEqual(r.status_code,201,r.content);c=Component.objects.get(pk=r.json()['id']);self.assertEqual(c.available,100)
+        self.assertEqual(self.call('stock/receive/',data).status_code,409);c.refresh_from_db();self.assertEqual(c.available,100)
+        self.assertEqual(self.client.get(BASE+f'labels/?ids={c.pk}').json()[0]['barcode'],c.barcode)
+        self.assertEqual(self.client.get(BASE+f'barcodes/{c.pk}.svg').status_code,200)
+        self.assertEqual(self.client.get(BASE+f'barcodes/{self.foreign.pk}.svg').status_code,404)
+
+    def test_shared_scan_issue_partial_return_missing_repair_and_closed_replay(self):
+        r=self.issue(self.led.barcode+'\n'+self.led.barcode);self.assertEqual(r.status_code,200,r.content)
+        self.led.refresh_from_db();self.assertEqual(self.led.available,98)
+        b=Borrowing.objects.get(component=self.led);self.assertEqual(b.quantity,2)
+        self.assertEqual(self.client.get(BASE+'borrowings/?roll=ROLL01').json()['count'],1)
+        d=self.token(borrowing_id=b.pk,received=1,damaged=0,close_issue=True)
+        self.assertEqual(self.call('stock/return/',d).status_code,200)
+        b.refresh_from_db();self.assertIsNotNone(b.closed_at);self.assertEqual(b.missing,1)
+        self.assertEqual(self.call('stock/return/',self.token(borrowing_id=b.pk,received=1,damaged=0,close_issue=True)).status_code,400)
+        self.assertEqual(self.client.get(BASE+'history/?q=ROLL01').json()['count'],2)
+        self.assertEqual(self.client.get(BASE+f'inventory/{self.led.pk}/').json()['borrowings'][0]['missing'],1)
+
+    def test_equipment_damage_and_maintenance_are_audited(self):
+        self.assertEqual(self.issue(self.keyboard.barcode).status_code,200)
+        b=Borrowing.objects.get(component=self.keyboard)
+        self.assertEqual(self.call('stock/return/',self.token(borrowing_id=b.pk,received=1,damaged=1,close_issue=True)).status_code,200)
+        self.keyboard.refresh_from_db();self.assertEqual((self.keyboard.available,self.keyboard.blocked),(2,1))
+        self.assertEqual(self.call('stock/repair/',self.token(code=self.keyboard.barcode,quantity=1,department=self.department.pk,remarks='Repaired')).status_code,200)
+        self.keyboard.refresh_from_db();self.assertEqual((self.keyboard.available,self.keyboard.blocked),(3,0))
+
+    def test_duplicate_atomic_issue_and_overstock(self):
+        d=self.token(codes=self.led.barcode+' x 2',roll='ROLL01',department=self.department.pk)
+        self.assertEqual(self.call('stock/issue/',d).status_code,200);self.assertEqual(self.call('stock/issue/',d).status_code,409)
+        self.assertEqual(self.issue(self.led.barcode+' x 999').status_code,400)
+        self.led.refresh_from_db();self.assertEqual(self.led.available,98)
+        self.assertEqual(self.call('stock/issue/',self.token(codes='PKT-000001',roll='ROLL01')).status_code,400)
+        self.assertEqual(self.call('stock/issue/',{'codes':self.led.barcode,'roll':'ROLL01'}).status_code,400)
+
+    def test_cart_autosave_to_nineteen_checkout_and_request_split(self):
+        self.login_as(self.requester)
+        r=self.call('cart/',self.token(component=self.led.pk,quantity=1));self.assertEqual(r.status_code,201,r.content);line=r.json()['id']
+        self.assertEqual(self.call(f'cart/{line}/',self.token(quantity=19),'patch').status_code,200)
+        cart=self.client.get(BASE+'cart/').json();self.assertEqual(cart['total'],19);self.assertEqual(cart['lines'][0]['item']['stock_label'],'In stock')
+        self.assertEqual(self.call('cart/',self.token(component=self.foreign.pk,quantity=1)).status_code,201)
+        cart=self.client.get(BASE+'cart/').json();r=self.call('cart/checkout/',{'revision':cart['revision'],'notes':'Both departments'})
+        self.assertEqual(r.status_code,201,r.content);self.assertEqual(len(r.json()['requests']),2)
+        self.assertEqual(self.call('cart/checkout/',{'revision':cart['revision']}).status_code,400)
+        self.assertEqual(self.client.get(BASE+'cart/').json()['total'],0)
+        self.login_as(self.staff);r=self.client.get(BASE+'requests/');self.assertEqual(r.json()['count'],1);self.assertTrue(r.json()['results'][0]['reference'].startswith('REQ-LAB-'))
+        self.login_as(self.other);self.assertEqual(self.client.get(BASE+'requests/').json()['count'],1)
+
+    def test_cart_ownership_limits_and_stale_revision(self):
+        self.login_as(self.requester);r=self.call('cart/',self.token(component=self.led.pk,quantity=1));line=r.json()['id'];old=self.client.get(BASE+'cart/').json()['revision']
+        self.assertEqual(self.call(f'cart/{line}/',self.token(quantity=101),'patch').status_code,400)
+        self.assertEqual(self.call(f'cart/{line}/',self.token(quantity=2),'patch').status_code,200)
+        self.assertEqual(self.call('cart/checkout/',{'revision':old}).status_code,400)
+        another=submit_requester_signup('Other','ROLL04',self.branch,'another-rest@example.test',self.course,self.password).user
+        self.login_as(another);self.assertEqual(self.call(f'cart/{line}/',self.token(quantity=2),'patch').status_code,404)
+        self.assertEqual(self.call(f'cart/{line}/',self.token(),'delete').status_code,404)
+
+    def test_request_now_cancellation_units_all_and_audit_visibility(self):
+        self.login_as(self.requester)
+        r=self.call('requests/',self.token(lines=[{'component':self.led.pk,'quantity':4},{'component':self.keyboard.pk,'quantity':2}]))
+        self.assertEqual(r.status_code,201,r.content);req=r.json()['requests'][0];line=req['lines'][0]
+        self.assertEqual(self.call(f'requests/{req["id"]}/cancel-units/',self.token(**{f'line_{line["id"]}':True})).status_code,400)
+        d=self.token(**{f'line_{line["id"]}':1});self.assertEqual(self.call(f'requests/{req["id"]}/cancel-units/',d).status_code,200)
+        self.assertEqual(self.call(f'requests/{req["id"]}/cancel-units/',d).status_code,409)
+        history=self.client.get(BASE+'requests/').json()['results'][0];self.assertEqual(len(history['cancellations']),1)
+        self.assertEqual(self.call('requests/cancel-all/',self.token()).status_code,200)
+        self.assertFalse(StockRequest.objects.filter(status='pending').exists());self.led.refresh_from_db();self.assertEqual(self.led.available,100)
+
+    def test_staff_fulfills_only_remaining_units_and_requester_cannot_handle(self):
+        self.login_as(self.requester)
+        r=self.call('requests/',self.token(lines=[{'component':self.led.pk,'quantity':5}])).json()['requests'][0]
+        self.assertEqual(self.call(f'requests/{r["id"]}/handle/',{'decision':'fulfill'}).status_code,403)
+        self.assertEqual(self.call(f'requests/{r["id"]}/cancel-units/',self.token(**{f'line_{r["lines"][0]["id"]}':2})).status_code,200)
+        self.login_as(self.other);self.assertEqual(self.call(f'requests/{r["id"]}/handle/',{'decision':'fulfill'}).status_code,403)
+        self.login_as(self.staff);self.assertEqual(self.call(f'requests/{r["id"]}/handle/',{'decision':'fulfill'}).status_code,200)
+        self.led.refresh_from_db();self.assertEqual(self.led.available,97)
+        self.assertEqual(self.call(f'requests/{r["id"]}/handle/',{'decision':'fulfill'}).status_code,400)
+
+    def test_catalog_and_academic_edit_permissions_and_validation(self):
+        self.assertEqual(self.call('catalog/department/',self.token(name='Forbidden',code='NO')).status_code,403)
+        self.login_as(self.admin)
+        r=self.call('catalog/department/',self.token(name='Mechanical lab',code='ME'));self.assertEqual(r.status_code,201,r.content)
+        self.assertEqual(self.call('catalog/course/',self.token(name='M.Tech',branches=[self.branch.pk],active=True)).status_code,201)
+        row=self.client.get(BASE+'catalog/course/').json()['results'][-1]
+        self.assertEqual(self.call(f'catalog/course/{row["id"]}/',self.token(name='M.Tech renamed',branches=[self.branch.pk],active=True),'patch').status_code,200)
+        self.assertEqual(self.client.get(BASE+f'catalog/course/{row["id"]}/').json()['fields']['name'],'M.Tech renamed')
+        self.assertEqual(self.call('catalog/component/',self.token(name='ESP32',stock_type='reusable',department=self.department.pk,unit='pcs',minimum_stock_level=1)).status_code,201)
+        self.login_as(self.staff)
+        r=self.call('catalog/recipient/',self.token(identifier='EMP01',full_name='Employee',email='emp-rest@example.test',department=self.department.pk));self.assertEqual(r.status_code,201,r.content)
+        self.assertEqual(self.call('catalog/category/',self.token(name='Boards',code='BOARD')).status_code,201)
+
+    def test_staff_management_audit_reapproval_and_session_revocation(self):
+        self.login_as(self.admin);p=submit_signup('New','new-access-rest@example.test',self.department,'Assistant',self.password)
+        self.assertEqual(self.call(f'staff/{p.pk}/review/',{'decision':'reject','notes':'Initial rejection'}).status_code,200)
+        self.assertEqual(self.call(f'staff/{p.pk}/reapprove/',self.token(notes='Reviewed again')).status_code,200)
+        self.assertEqual(self.call(f'staff/{p.pk}/deactivate/',self.token()).status_code,200)
+        inactive=self.client.get(BASE+'staff/?status=inactive').json();self.assertEqual(inactive['count'],1)
+        self.assertEqual(self.call(f'staff/{p.pk}/activate/',self.token()).status_code,200)
+        self.assertEqual(StaffAccountAction.objects.filter(profile=p).count(),4)
+        self.assertEqual(self.client.get(BASE+'staff/?status=approved').status_code,200)
+        r=self.call(f'assignments/{p.user_id}/',self.token(full_name='Assigned',email=p.email,department=self.other_dept.pk,designation='Senior Assistant'));self.assertEqual(r.status_code,200,r.content)
+        p.refresh_from_db();self.assertEqual(p.department_id,self.other_dept.pk)
+        self.login_as(self.staff);self.assertEqual(self.call(f'staff/{p.pk}/deactivate/',self.token()).status_code,403)
+
+    def test_shared_labels_deduplicate_and_schemas_expose_no_passwords(self):
+        self.login_as(self.admin);rows=self.client.get(BASE+f'labels/?ids={self.led.pk},{self.foreign.pk}').json();self.assertEqual(len(rows),1)
+        self.assertEqual(self.client.get(BASE+'labels/?ids=invalid').status_code,400)
+        self.assertNotIn('password',str(self.client.get(BASE+'staff/?status=all').json()))
+        fields=self.client.get(BASE+'schemas/return/').json()['fields'];self.assertEqual(next(x for x in fields if x['name']=='borrowing_id')['type'],'hidden')
+
+    def test_consumables_use_the_same_rest_issue_without_creating_a_loan(self):
+        r=self.call('stock/receive/',self.token(name='Batteries',quantity=10,stock_type='consumable',unit='pcs',condition='Good',location='Shelf',department=self.department.pk))
+        self.assertEqual(r.status_code,201)
+        c=Component.objects.get(pk=r.json()['id'])
+        self.assertEqual(self.issue(c.barcode+' x 3').status_code,200)
+        c.refresh_from_db();self.assertEqual(c.available,7)
+        self.assertFalse(Borrowing.objects.filter(component=c).exists())
+        self.assertEqual(Event.objects.filter(component=c,action='consume').count(),1)
+
+    def test_existing_history_request_and_staff_page_sizes_are_preserved(self):
+        Event.objects.bulk_create([Event(action='catalog',staff=self.staff,component=self.led,quantity=0) for _ in range(32)])
+        self.assertEqual(len(self.client.get(BASE+'history/').json()['results']),34)
+        profile=self.requester.requester_profile
+        rows=StockRequest.objects.bulk_create([StockRequest(requester=profile,department=self.department,token=uuid4()) for _ in range(22)])
+        RequestLine.objects.bulk_create([RequestLine(request=r,component=self.led,quantity=1) for r in rows])
+        self.login_as(self.requester)
+        self.assertEqual(len(self.client.get(BASE+'requests/').json()['results']),20)
+        self.assertEqual(len(self.client.get(BASE+'requests/?page=2').json()['results']),2)
+        users=get_user_model().objects.bulk_create([get_user_model()(username=f'pagination-{n}',email=f'pagination{n}@example.test',is_active=False) for n in range(26)])
+        StaffProfile.objects.bulk_create([StaffProfile(user=u,full_name=u.username,email=u.email,department=self.department,designation='Assistant') for u in users])
+        self.login_as(self.admin)
+        self.assertEqual(len(self.client.get(BASE+'staff/?status=all').json()['results']),25)
+
+    def test_partial_catalog_patch_preserves_unspecified_fields_and_requires_token(self):
+        self.login_as(self.admin)
+        r=self.call(f'catalog/course/{self.course.pk}/',self.token(name='B.Tech renamed'),'patch')
+        self.assertEqual(r.status_code,200,r.content)
+        self.course.refresh_from_db();self.assertEqual(self.course.name,'B.Tech renamed')
+        self.assertTrue(self.course.active)
+        self.assertEqual(list(self.course.branches.values_list('pk',flat=True)),[self.branch.pk])
+        self.assertEqual(self.call(f'catalog/course/{self.course.pk}/',{'name':'Must not save'},'patch').status_code,400)
+        self.course.refresh_from_db();self.assertEqual(self.course.name,'B.Tech renamed')
+
+    def test_non_object_json_and_foreign_catalog_updates_are_rejected(self):
+        r=self.client.post(BASE+'stock/issue/',[],format='json')
+        self.assertEqual(r.status_code,400)
+        r=self.call(f'catalog/component/{self.foreign.pk}/',self.token(name='Tampered',stock_type='reusable',unit='pcs'),'patch')
+        self.assertEqual(r.status_code,404)
+        self.foreign.refresh_from_db();self.assertEqual(self.foreign.name,'Red LED')
+        self.login_as(self.requester)
+        self.assertEqual(self.client.get(BASE+f'inventory/{self.led.pk}/').status_code,403)
+
+    @override_settings(PORTAL_FRONTEND_URL="http://localhost:7000")
+    def test_react_routes_and_legacy_compatibility_and_scanner_api(self):
+        for path in ('/','/accounts/login/','/accounts/superadmin/','/requester/cart/','/issue/','/return/','/catalog/component/new/'):
+            r=self.client.get(path);self.assertEqual(r.status_code,302,path);self.assertEqual(r["Location"],"http://localhost:7000"+path)
+        self.assertEqual(self.client.head('/').status_code,302)
+        self.assertEqual(self.client.get('/api/v1/scanner/ping/').status_code,200)
+        self.assertEqual(self.client.get('/refill/').status_code,404)
+        from django.urls import reverse
+        self.assertTrue(reverse('inventory').startswith('/legacy/'))
+        self.assertEqual(self.client.get(reverse('inventory')).status_code,200)
+
+    def test_original_catalog_overview_preserves_role_scopes(self):
+        data=self.client.get(BASE+'catalog-overview/').json()
+        self.assertEqual({row['id'] for row in data['summary']},{self.led.pk,self.keyboard.pk})
+        self.assertEqual([row['id'] for row in data['departments']],[self.department.pk])
+        self.assertNotIn('courses',data)
+        self.login_as(self.admin)
+        data=self.client.get(BASE+'catalog-overview/').json()
+        self.assertIn(self.foreign.pk,{row['id'] for row in data['summary']})
+        self.assertIn(self.course.pk,{row['id'] for row in data['courses']})
+        self.login_as(self.requester)
+        self.assertEqual(self.client.get(BASE+'catalog-overview/').status_code,403)
+        self.client.logout()
+        self.assertEqual(self.client.get(BASE+'catalog-overview/').status_code,403)

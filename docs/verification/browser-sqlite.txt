@@ -1,0 +1,25 @@
+29 objects imported automatically (use -v 2 for details).
+
+Isolated browser fixtures created.
+PASS: Pending staff sees an explicit approval message
+PASS: Rejected staff sees the rejection message
+PASS: Superadmin reapproves rejected staff and preserves original audit
+PASS: Course creation and branch mapping through REST
+PASS: Staff inventory is restricted to the saved department
+PASS: 100 incoming pieces produce one shared printable Code 39 label
+PASS: Repeated scanner Enter adds units and issues atomically
+PASS: Incomplete final return records shortage and closes issue; searchable audit remains
+PASS: Out-of-stock actions are disabled and stock badges remain visible
+PASS: Cart autosaves 19+ quantities and keeps stock indicators during increment
+PASS: Failed cart autosave blocks checkout and retry preserves stock indicators
+PASS: One cart submission splits into department-specific request references
+PASS: Requester cancels selected individual units without changing stock
+PASS: Cancel all closes pending requests while retaining history
+PASS: Custom multi-line request selects in-stock items and splits by department
+PASS: Immediate single-item request works independently of the cart
+PASS: Staff fulfills a request, returns damaged equipment and releases repaired units
+PASS: Lost successful issue response freezes the draft; retry cannot deduct stock twice
+PASS: Deactivation invalidates existing browser access; reactivation requires fresh login
+PASS: Mobile requester signup synchronizes course, branch and specialization and logs in immediately
+PASS: All browser mutations use REST JSON endpoints; no legacy form submissions or JS exceptions
+{"passed": 21, "rest_mutations": 32, "artifacts": "/tmp/ui-restored-workflows"}

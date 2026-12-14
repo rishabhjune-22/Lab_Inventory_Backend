@@ -31,4 +31,9 @@ if [ "${RUN_MIGRATIONS:-1}" = "1" ]; then
     python manage.py migrate --noinput
 fi
 
+# Refresh the shared Nginx static volume when Vite emits new hashed assets.
+if [ "${RUN_COLLECTSTATIC:-1}" = "1" ]; then
+    python manage.py collectstatic --noinput
+fi
+
 exec "$@"

@@ -1,0 +1,46 @@
+29 objects imported automatically (use -v 2 for details).
+
+Isolated browser fixtures created.
+/home/alpha/Projects/Inventory/frontend/e2e/visual_parity.py:45: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+  changed=sum(1 for r,g,b in diff.getdata() if max(r,g,b)>16);ratio=changed/(canvas[0]*canvas[1])
+login 1440 difference 0.0 heights 1000 1000
+staff-signup 1440 difference 0.0 heights 1054 1054
+requester-signup 1440 difference 0.0 heights 1204 1204
+signup-submitted 1440 difference 0.0 heights 1000 1000
+admin 1440 difference 0.0 heights 2416 2416
+inventory 1440 difference 0.0 heights 1043 1043
+receive 1440 difference 0.0 heights 1288 1288
+issue 1440 difference 0.0 heights 1281 1281
+repair 1440 difference 0.0 heights 1000 1000
+returns 1440 difference 0.0 heights 1000 1000
+history 1440 difference 0.0 heights 1000 1000
+catalog 1440 difference 0.0001 heights 1146 1146
+item-editor 1440 difference 0.0 heights 1339 1339
+item-detail 1440 difference 0.0 heights 1043 1043
+labels 1440 difference 0.0 heights 1000 1000
+staff-requests 1440 difference 0.0001 heights 1000 1000
+requester 1440 difference 0.0005 heights 1177 1177
+cart 1440 difference 0.0001 heights 1000 1000
+requests 1440 difference 0.0003 heights 1080 1080
+new-request 1440 difference 0.0002 heights 1487 1487
+login 390 difference 0.0 heights 1000 1000
+staff-signup 390 difference 0.0002 heights 1165 1165
+requester-signup 390 difference 0.0 heights 1361 1361
+signup-submitted 390 difference 0.0 heights 1000 1000
+admin 390 difference 0.0 heights 3198 3198
+inventory 390 difference 0.0 heights 1371 1371
+receive 390 difference 0.0 heights 1260 1260
+issue 390 difference 0.0 heights 1334 1334
+repair 390 difference 0.0 heights 1000 1000
+returns 390 difference 0.0 heights 1000 1000
+history 390 difference 0.0 heights 1260 1260
+catalog 390 difference 0.0001 heights 1575 1575
+item-editor 390 difference 0.0 heights 1311 1311
+item-detail 390 difference 0.0 heights 1329 1329
+labels 390 difference 0.0 heights 1000 1000
+staff-requests 390 difference 0.0002 heights 1042 1042
+requester 390 difference 0.0006 heights 1947 1947
+cart 390 difference 0.0 heights 1005 1005
+requests 390 difference 0.0003 heights 1211 1211
+new-request 390 difference 0.0 heights 1495 1495
+PASS: 40 original/React desktop and mobile visual comparisons

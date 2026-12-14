@@ -1,0 +1,503 @@
+from uuid import uuid4
+from django import forms
+from django.contrib.auth import get_user_model, login, logout
+from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
+from django.core.paginator import Paginator
+from django.db import IntegrityError, OperationalError, transaction
+from django.db.models import F, Q, Sum
+from django.forms.models import model_to_dict
+from django.http import HttpResponse
+from django.middleware.csrf import get_token
+from django.shortcuts import get_object_or_404
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect
+from rest_framework.exceptions import ValidationError, NotAuthenticated, NotFound
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from accounts import forms as af, services as account
+from accounts.models import StaffProfile, AcademicBranch, Course, Specialization
+from inventory import forms as cf, quantity_forms as qf, quantity as stock
+from inventory.models import Component, Department, Category, Recipient, Borrowing, Operation
+from inventory.permissions import components_for, departments_for, events_for, scope_department_field, staff_department_id
+from inventory.services import save_catalog, inventory_summary
+from requisitions import forms as rf, services as requests, cart as carts
+from requisitions.models import Cart, StockRequest
+from generate_barcode import barcode_svg
+from .serializers import FormSerializer, RequestSerializer, CheckoutSerializer
+
+
+def user_data(user):
+    if not user.is_authenticated:
+        return None
+    profile = getattr(user, 'staff_profile', None)
+    requester = getattr(user, 'requester_profile', None)
+    return {'id': user.pk, 'name': user.get_full_name() or user.username, 'email': user.email,
+            'role': 'superadmin' if user.is_superuser else 'staff' if user.is_staff else 'requester',
+            'department': profile.department_id if profile else None,
+            'username': user.username, 'department_code': profile.department.code if profile else '',
+            'designation': profile.designation if profile else '', 'roll': requester.roll_number if requester else ''}
+
+
+def component_data(c):
+    return {'id': c.pk, 'name': c.name, 'barcode': c.barcode, 'department': c.department_id,
+            'department_name': str(c.department) if c.department_id else 'Unassigned',
+            'department_code': c.department.code if c.department_id else 'Unassigned',
+            'department_title': c.department.name if c.department_id else 'Unassigned',
+            'stock_type_display': c.get_stock_type_display(), 'category': str(c.category) if c.category_id else '',
+            'available': c.available, 'blocked': c.blocked, 'unit': c.unit, 'location': c.location,
+            'stock_type': c.stock_type, 'minimum_stock_level': c.minimum_stock_level, 'description': c.description,
+            'stock_label': 'In stock' if c.available >= 10 else 'Few stocks' if c.available else 'Out of stock'}
+
+
+def borrowing_data(b):
+    return {'id': b.pk, 'component': b.component_id, 'item': b.component.name, 'barcode': b.component.barcode,
+            'department': str(b.component.department) if b.component.department_id else 'Unassigned',
+            'department_code': b.component.department.code if b.component.department_id else '', 'unit': b.component.unit,
+            'roll': b.student_roll, 'quantity': b.quantity, 'returned': b.returned, 'damaged': b.damaged,
+            'missing': b.missing, 'outstanding': b.outstanding, 'issued_at': b.issued_at, 'closed_at': b.closed_at,
+            'due_date': b.due_date, 'remarks': b.remarks, 'staff': b.issued_by.username}
+
+
+def event_data(e):
+    return {'id': e.pk, 'date': e.created_at, 'staff': e.staff.username, 'action': e.get_action_display(),
+            'component': e.component_id, 'item': e.component.name, 'barcode': e.component.barcode,
+            'roll': e.borrower, 'recipient_name': e.recipient.full_name if e.recipient_id else '', 'quantity': e.quantity, 'missing': e.missing, 'details': e.details}
+
+
+def request_data(r):
+    return {'id': r.pk, 'reference': r.reference, 'department': r.department_label, 'status': r.status, 'status_display': r.get_status_display(), 'cancelled_at':r.cancelled_at,
+            'created_at': r.created_at, 'notes': r.notes, 'staff_notes': r.staff_notes, 'handled_at': r.handled_at,
+            'handled_by': (r.handled_by.get_full_name() or r.handled_by.username) if r.handled_by_id else '',
+            'requester': {'name': r.requester.full_name, 'roll': r.requester.roll_number, 'email': r.requester.email,
+                          'course': r.requester.course, 'branch': r.requester.branch,
+                          'specialization': str(r.requester.specialization) if r.requester.specialization_id else ''},
+            'lines': [{'id': l.pk, 'component': l.component_id, 'item': l.component.name, 'barcode': l.component.barcode,
+                       'department': str(l.component.department) if l.component.department_id else 'Unassigned', 'department_code': l.component.department.code if l.component.department_id else '',
+                       'quantity': l.quantity, 'cancelled': l.cancelled_quantity, 'remaining': l.remaining_quantity,
+                       'available': l.component.available, 'unit': l.unit} for l in r.lines.all()],
+            'cancellations': [{'id': c.pk, 'date': c.created_at, 'user': c.user.get_full_name() or c.user.username,
+                              'lines': [{'item': x.line.component.name, 'quantity': x.quantity, 'unit': x.line.unit} for x in c.lines.all()]} for c in r.cancellations.all()]}
+
+
+def request_query(qs):
+    return qs.select_related('requester__specialization', 'department', 'handled_by').prefetch_related('lines__component__item_type', 'lines__component__department', 'cancellations__user', 'cancellations__lines__line__component')
+
+
+def page(request, qs, encode, size=30):
+    p = Paginator(qs, size).get_page(request.query_params.get('page'))
+    return {'results': [encode(x) for x in p], 'count': p.paginator.count, 'pages': p.paginator.num_pages, 'page': p.number}
+
+
+def validate(factory, data):
+    s = FormSerializer(data=data, context={'factory': factory})
+    s.is_valid(raise_exception=True)
+    return s.validated_data
+
+
+CATALOG = {'component': (Component, cf.ComponentForm), 'department': (Department, cf.DepartmentForm),
+           'category': (Category, cf.CategoryForm), 'recipient': (Recipient, cf.RecipientForm),
+           'course': (Course, af.CourseForm), 'branch': (AcademicBranch, af.AcademicBranchForm),
+           'specialization': (Specialization, af.SpecializationForm)}
+ACADEMIC = {'course', 'branch', 'specialization'}
+
+
+def catalog_form(kind, user, data=None, pk=None):
+    if kind not in CATALOG:
+        raise ValidationError('Unknown catalog resource.')
+    if kind in ACADEMIC or kind == 'department':
+        account.require_superadmin(user)
+    else:
+        staff_department_id(user)
+    model, cls = CATALOG[kind]
+    qs = components_for(user) if kind == 'component' else model.objects.all()
+    instance = get_object_or_404(qs, pk=pk) if pk else None
+    form = cls(data, instance=instance)
+    return scope_department_field(form, user) if kind == 'component' else form
+
+
+def form_for(kind, user, data=None, pk=None):
+    if kind == 'staff-signup':
+        return af.StaffSignupForm(data)
+    if kind == 'requester-signup':
+        return af.RequesterSignupForm(data)
+    if kind == 'login':
+        return af.StaffAuthenticationForm(data=data)
+    if kind == 'request-line':
+        requests.requester_profile(user)
+        return rf.RequestLineForm(data)
+    if kind == 'assignment':
+        account.require_superadmin(user)
+        u = get_object_or_404(get_user_model(), pk=pk, is_staff=True, is_active=True, is_superuser=False)
+        p = getattr(u, 'staff_profile', None)
+        return af.StaffAssignmentForm(data, initial={'full_name': p.full_name if p else u.get_full_name(), 'email': u.email, 'department': p.department_id if p else None, 'designation': p.designation if p else ''})
+    if kind in ('receive', 'issue', 'repair', 'return'):
+        staff_department_id(user)
+        cls = {'receive': qf.ReceiptForm, 'issue': qf.IssueForm, 'repair': qf.RepairForm, 'return': qf.ReturnForm}[kind]
+        form = cls(data)
+        return scope_department_field(form, user) if kind != 'return' else form
+    return catalog_form(kind, user, data, pk)
+
+
+def schema(form):
+    result = []
+    for name, field in form.fields.items():
+        if name == 'token':
+            continue
+        value = form[name].value()
+        if isinstance(value, (tuple, list)):
+            value = [str(x) for x in value]
+        elif value is not None and not isinstance(value, (str, int, float, bool)):
+            value = str(value)
+        kind = 'text'
+        if isinstance(field.widget, forms.HiddenInput): kind = 'hidden'
+        elif isinstance(field, forms.BooleanField): kind = 'checkbox'
+        elif isinstance(field, forms.ModelMultipleChoiceField): kind = 'multiselect'
+        elif isinstance(field, (forms.ChoiceField, forms.ModelChoiceField)): kind = 'select'
+        elif isinstance(field, forms.IntegerField): kind = 'number'
+        elif isinstance(field, forms.EmailField): kind = 'email'
+        elif isinstance(field.widget, forms.PasswordInput): kind = 'password'
+        elif isinstance(field.widget, forms.Textarea): kind = 'textarea'
+        elif isinstance(field, forms.DateField): kind = 'date'
+        result.append({'name': name, 'label': field.label or name.replace('_', ' ').capitalize(), 'type': kind,
+                       'required': field.required, 'disabled': field.disabled, 'initial': value,
+                       'help': str(field.help_text), 'min': getattr(field, 'min_value', None),
+                       'max': getattr(field, 'max_value', None), 'rows': field.widget.attrs.get('rows'), 'autocomplete': field.widget.attrs.get('autocomplete'), 'autofocus': bool(field.widget.attrs.get('autofocus')), 'maxLength': getattr(field, 'max_length', None),
+                       'choices': [[str(k), str(v)] for k,v in field.choices] if hasattr(field, 'choices') else []})
+    return result
+
+
+class PortalView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method in ('POST','PATCH','PUT','DELETE') and not isinstance(request.data, dict):
+            raise ValidationError('Submit a JSON object.')
+
+    def handle_exception(self, exc):
+        if isinstance(exc, NotAuthenticated):
+            return Response({'detail': 'Sign in to continue.', 'code': 'not_authenticated'}, status=403)
+        if isinstance(exc, DjangoValidationError):
+            return Response({'errors': exc.message_dict if hasattr(exc, 'message_dict') else {'__all__': exc.messages}}, status=400)
+        if isinstance(exc, IntegrityError):
+            return Response({'detail': 'This action was already submitted or conflicts with an existing record. Refresh before retrying.'}, status=409)
+        if isinstance(exc, OperationalError):
+            return Response({'detail': 'The system is busy. Retry the same action token after checking its outcome.'}, status=503)
+        return super().handle_exception(exc)
+
+
+class SessionView(PortalView):
+    permission_classes = [AllowAny]
+    def get(self, request):
+        return Response({'user': user_data(request.user), 'csrf': get_token(request)})
+
+
+@method_decorator(csrf_protect, name='dispatch')
+class LoginView(PortalView):
+    permission_classes = [AllowAny]
+    def post(self, request):
+        form = af.StaffAuthenticationForm(request=request._request, data=request.data)
+        if not form.is_valid():
+            return Response({'errors': form.errors.get_json_data()}, status=400)
+        login(request._request, form.get_user(), backend='accounts.backends.EmailOrUsernameBackend')
+        return Response({'user': user_data(form.get_user()), 'csrf': get_token(request)})
+
+
+class LogoutView(PortalView):
+    def post(self, request):
+        logout(request._request)
+        return Response({'detail': 'Signed out.'})
+
+
+@method_decorator(csrf_protect, name='dispatch')
+class SignupView(PortalView):
+    permission_classes = [AllowAny]
+    def post(self, request, role):
+        if request.user.is_authenticated:
+            raise ValidationError('Sign out before creating another account.')
+        if role not in ('staff', 'requester'):
+            raise ValidationError('Choose staff or requester.')
+        data = validate(lambda d: form_for(role+'-signup', request.user, d), request.data)
+        if role == 'staff':
+            account.submit_signup(data['full_name'], data['email'], data['department'], data['designation'], data['password1'])
+            return Response({'detail': 'Staff application submitted. Your account must be approved by the superadmin.'}, status=201)
+        profile = account.submit_requester_signup(data['full_name'], data['roll_number'], data['branch'], data['email'], data['course'], data['password1'], data['specialization'])
+        login(request._request, profile.user, backend='accounts.backends.EmailOrUsernameBackend')
+        return Response({'user': user_data(profile.user), 'csrf': get_token(request)}, status=201)
+
+
+class OptionsView(PortalView):
+    permission_classes = [AllowAny]
+    def get(self, request):
+        departments = Department.objects.all()
+        if request.user.is_authenticated and request.user.is_staff:
+            departments = departments_for(request.user)
+        return Response({'departments': list(departments.values('id','name','code')),
+                         'courses': [{'id': c.pk, 'name': c.name, 'branches': list(c.branches.filter(active=True).values_list('pk',flat=True))} for c in Course.objects.filter(active=True)],
+                         'branches': list(AcademicBranch.objects.filter(active=True).values('id','name','department_id')),
+                         'specializations': list(Specialization.objects.filter(active=True, course__active=True, academic_branch__active=True).values('id','name','course_id','academic_branch_id'))})
+
+
+class SchemaView(PortalView):
+    permission_classes = [AllowAny]
+    def get(self, request, kind, pk=None):
+        result={'fields': schema(form_for(kind, request.user, pk=pk))}
+        if kind == 'assignment':
+            result['subject']=get_object_or_404(get_user_model(),pk=pk).username
+        return Response(result)
+
+
+class InventoryView(PortalView):
+    def get(self, request, pk=None):
+        requester = not (request.user.is_staff or request.user.is_superuser)
+        if requester:
+            requests.requester_profile(request.user)
+        qs = (Component.objects.all() if requester else components_for(request.user)).select_related('department','category','item_type').order_by('name','pk')
+        if pk:
+            if requester: raise PermissionDenied('Item details are available to staff.')
+            c = get_object_or_404(qs, pk=pk)
+            return Response({**component_data(c), 'borrowings': [borrowing_data(x) for x in c.borrowings.select_related('component__item_type','component__department','issued_by').all()] if not requester else [],
+                             'events': [event_data(x) for x in c.event_set.select_related('staff','component__item_type','borrowing')[:100]] if not requester else []})
+        totals = qs.aggregate(available=Sum('available'), blocked=Sum('blocked'))
+        loans = Borrowing.objects.filter(component__in=qs)
+        totals['issued'] = loans.filter(closed_at__isnull=True).aggregate(n=Sum(F('quantity')-F('returned')-F('damaged')-F('missing')))['n'] or 0
+        totals['missing'] = loans.aggregate(n=Sum('missing'))['n'] or 0
+        q = request.query_params.get('q','').strip()
+        if q:
+            cond = Q(name__icontains=q)|Q(category__name__icontains=q)|Q(department__name__icontains=q)|Q(department__code__icontains=q)
+            if q.upper().startswith('TYP-') and q[4:].isdigit(): cond |= Q(item_type_id=int(q[4:]))
+            qs = qs.filter(cond)
+        if request.query_params.get('department','').isdigit(): qs = qs.filter(department_id=request.query_params['department'])
+        return Response({**page(request,qs,component_data), 'totals': totals})
+
+
+class StockActionView(PortalView):
+    def post(self, request, action):
+        if action not in ('receive','issue','repair','return'): raise ValidationError('Unknown stock action.')
+        d = validate(lambda v: form_for(action,request.user,v),request.data)
+        if action == 'receive':
+            c = stock.receive(request.user, **d)
+            return Response(component_data(c), status=201)
+        if action == 'issue':
+            selections = {}
+            for code, amount in stock.scanned_quantities(d['codes']).items():
+                c = stock.lookup(code, request.user, d['department'])
+                selections[c.pk] = selections.get(c.pk,0) + amount
+            stock.issue(request.user,d['token'],selections,d['roll'],d['expected_return_date'],d['remarks'])
+        elif action == 'repair':
+            c = stock.lookup(d['code'],request.user,d['department'])
+            stock.release_blocked(request.user,d['token'],c,d['quantity'],d['remarks'])
+        else:
+            b = stock.accept_return(request.user,d['token'],d['borrowing_id'],d['received'],d['damaged'],d['close_issue'],d['remarks'])
+            return Response(borrowing_data(b))
+        return Response({'detail': 'Stock transaction recorded.'})
+
+
+class BorrowingsView(PortalView):
+    def get(self, request, pk=None):
+        qs = Borrowing.objects.filter(component__in=components_for(request.user)).select_related('component__item_type','component__department','issued_by').order_by('-issued_at','-pk')
+        if pk: return Response(borrowing_data(get_object_or_404(qs,pk=pk)))
+        if request.query_params.get('all') != '1': qs = qs.filter(closed_at__isnull=True)
+        if request.query_params.get('roll'): qs = qs.filter(student_roll__iexact=request.query_params['roll'])
+        code = request.query_params.get('code','').strip().upper()
+        if code:
+            if not code.startswith('TYP-') or not code[4:].isdigit(): raise ValidationError('Scan a shared TYP barcode.')
+            qs = qs.filter(component__item_type_id=int(code[4:]))
+        return Response(page(request,qs,borrowing_data))
+
+
+class HistoryView(PortalView):
+    def get(self, request):
+        qs = events_for(request.user).select_related('staff','component__item_type','borrowing','recipient')
+        q = request.query_params.get('q','').strip()
+        if q:
+            cond=Q(student_roll__icontains=q)|Q(borrowing__student_roll__icontains=q)|Q(component__name__icontains=q)|Q(recipient__full_name__icontains=q)
+            if q.upper().startswith('TYP-') and q[4:].isdigit(): cond |= Q(component__item_type_id=int(q[4:]))
+            qs=qs.filter(cond)
+        return Response(page(request,qs,event_data,50))
+
+
+class LabelsView(PortalView):
+    def get(self, request):
+        ids=request.query_params.get('ids','').split(',')
+        if len(ids)>1000 or not all(x.isdigit() for x in ids): raise ValidationError('Supply stock IDs to print.')
+        rows=components_for(request.user).select_related('item_type','department','category').filter(pk__in=ids).order_by('pk')
+        seen=set(); result=[]
+        for c in rows:
+            if c.item_type_id not in seen: result.append(component_data(c)); seen.add(c.item_type_id)
+        return Response(result)
+
+
+class BarcodeView(PortalView):
+    def get(self, request, pk):
+        c=get_object_or_404(components_for(request.user).select_related('item_type'),pk=pk)
+        return HttpResponse(barcode_svg(c.barcode),content_type='image/svg+xml')
+
+
+class CatalogView(PortalView):
+    def get(self, request, kind, pk=None):
+        form=catalog_form(kind,request.user,pk=pk)
+        qs=components_for(request.user) if kind=='component' else form._meta.model.objects.all()
+        def encode(x):
+            data=model_to_dict(x)
+            return {'id': x.pk, 'label': str(x), 'fields': {k: [v.pk for v in value] if isinstance(value,list) and value and hasattr(value[0],'pk') else value for k,value in data.items()}}
+        return Response(encode(form.instance) if pk else page(request,qs.order_by('pk'),encode))
+    def post(self, request, kind, pk=None, payload=None):
+        factory=lambda v: catalog_form(kind,request.user,v,pk)
+        s=FormSerializer(data=request.data if payload is None else payload,context={'factory':factory}); s.is_valid(raise_exception=True)
+        d=s.validated_data; obj=s.form.save(commit=False)
+        if kind in ACADEMIC: account.save_education_option(request.user,d['token'],obj,branches=d.get('branches'))
+        else: save_catalog(request.user,d['token'],obj)
+        return Response({'id':obj.pk,'label':str(obj)},status=200 if pk else 201)
+    def put(self, request, kind, pk):
+        return self.post(request,kind,pk)
+    def patch(self, request, kind, pk):
+        form=catalog_form(kind,request.user,pk=pk)
+        initial={name:form[name].value() for name in form.fields if name!='token'}
+        return self.post(request,kind,pk,payload={**initial,**request.data})
+
+
+class CartView(PortalView):
+    def get(self, request):
+        profile=requests.requester_profile(request.user)
+        cart=Cart.objects.filter(requester=profile).first()
+        lines=[] if cart is None else [{'id':l.pk,'quantity':l.quantity,'item':component_data(l.component)} for l in cart.lines.select_related('component__department','component__category','component__item_type')]
+        return Response({'revision':str(cart.revision) if cart else None,'lines':lines,'total':sum(l['quantity'] for l in lines)})
+    def post(self, request):
+        d=validate(rf.ItemQuantityForm,request.data)
+        component=validate(ComponentInput,request.data)['component']
+        line=carts.add_item(request.user,d['token'],component,d['quantity'])
+        return Response({'id':line.pk},status=201)
+    def patch(self, request, pk):
+        d=validate(rf.ItemQuantityForm,request.data)
+        line=carts.update_item(request.user,d['token'],pk,d['quantity'])
+        return Response({'detail':'Quantity saved.','revision':str(line.cart.revision)})
+    def delete(self, request, pk):
+        d=validate(cf.ActionForm,request.data)
+        carts.remove_item(request.user,d['token'],pk)
+        return Response(status=204)
+
+
+class ComponentInput(forms.Form):
+    component=forms.IntegerField(min_value=1)
+
+
+class CheckoutView(PortalView):
+    def post(self, request):
+        s=CheckoutSerializer(data=request.data); s.is_valid(raise_exception=True)
+        r=carts.checkout(request.user,**s.validated_data)
+        return Response({'requests':[request_data(x) for x in getattr(r,'created_requests',[r])]},status=201)
+
+
+class RequestsView(PortalView):
+    def get(self, request):
+        if request.user.is_staff or request.user.is_superuser: qs=requests.requests_for(request.user)
+        else: qs=StockRequest.objects.filter(requester=requests.requester_profile(request.user))
+        status=request.query_params.get('status','all' if not request.user.is_staff else 'pending')
+        if status!='all': qs=qs.filter(status=status)
+        q=request.query_params.get('q','').strip()
+        if q: qs=qs.filter(Q(requester__roll_number__icontains=q)|Q(requester__full_name__icontains=q)|Q(requester__email__icontains=q))
+        result=page(request,request_query(qs),request_data,20)
+        if not request.user.is_staff and not request.user.is_superuser:
+            result['pending_count']=StockRequest.objects.filter(requester=requests.requester_profile(request.user),status='pending').count()
+        return Response(result)
+    def post(self, request):
+        s=RequestSerializer(data=request.data); s.is_valid(raise_exception=True); d=s.validated_data
+        r=requests.create_request(request.user,d['token'],[(l['component'],l['quantity']) for l in d['lines']],d['notes'])
+        return Response({'requests':[request_data(x) for x in getattr(r,'created_requests',[r])]},status=201)
+
+
+class RequestActionView(PortalView):
+    def post(self, request, action, pk=None):
+        if action=='handle':
+            d=validate(rf.HandleRequestForm,request.data)
+            r=requests.handle_request(request.user,pk,**d)
+            return Response(request_data(r))
+        d=validate(cf.ActionForm,request.data)
+        with transaction.atomic():
+            if action=='cancel-units':
+                profile=requests.requester_profile(request.user)
+                r=get_object_or_404(StockRequest,pk=pk,requester=profile)
+                cleaned=validate(lambda values: rf.CancelUnitsForm(values,requisition=r),request.data)
+                quantities={int(k[5:]):v for k,v in cleaned.items() if k.startswith('line_') and v}
+                requests.cancel_units(request.user,pk,d['token'],quantities)
+            else:
+                requests.requester_profile(request.user)
+                Operation.objects.create(token=d['token'])
+                if action=='cancel': requests.cancel_request(request.user,pk)
+                elif action=='cancel-all': requests.cancel_all_requests(request.user)
+                else: raise ValidationError('Unknown request action.')
+        return Response({'detail':'Cancellation recorded.'})
+
+
+class StaffView(PortalView):
+    def get(self, request):
+        account.require_superadmin(request.user)
+        qs=StaffProfile.objects.select_related('user','department','reviewed_by').prefetch_related('account_actions__actor')
+        status=request.query_params.get('status','pending')
+        if status=='inactive': qs=qs.filter(status='approved',user__is_active=False)
+        elif status!='all': qs=qs.filter(status=status)
+        q=request.query_params.get('q','').strip()
+        if q: qs=qs.filter(Q(full_name__icontains=q)|Q(email__icontains=q)|Q(designation__icontains=q)|Q(department__name__icontains=q))
+        def encode(p):
+            return {'id':p.pk,'user_id':p.user_id,'name':p.full_name,'email':p.email,'department':str(p.department),'designation':p.designation,'department_title':p.department.name,
+                    'requested_at':p.requested_at,'status':p.status,'active':p.user.is_active,'superuser':p.user.is_superuser,
+                    'review_notes':p.review_notes,'reviewed_at':p.reviewed_at,'reviewed_by':(p.reviewed_by.get_full_name() or p.reviewed_by.username) if p.reviewed_by_id else '',
+                    'history':[{'action':a.get_action_display(),'date':a.created_at,'notes':a.notes,'actor':(a.actor.get_full_name() or a.actor.username) if a.actor_id else 'Historical review'} for a in p.account_actions.all()]}
+        unassigned=get_user_model().objects.filter(is_staff=True,staff_profile__isnull=True)
+        return Response({**page(request,qs,encode,25),'counts':{**{v:StaffProfile.objects.filter(status=v).count() for v in StaffProfile.Status.values},'departments':Department.objects.count()},
+                         'active_count':StaffProfile.objects.filter(status='approved',user__is_active=True).count(),
+                         'inactive_count':StaffProfile.objects.filter(status='approved',user__is_active=False).count(),
+                         'unassigned':[{'id':u.pk,'name':u.get_full_name() or u.username,'username':u.username,'email':u.email,'active':u.is_active,'superuser':u.is_superuser} for u in unassigned]})
+
+
+class StaffActionView(PortalView):
+    def post(self, request, pk, action):
+        account.require_superadmin(request.user)
+        get_object_or_404(StaffProfile,pk=pk)
+        if action=='review':
+            d=validate(af.StaffReviewForm,request.data)
+            account.review_signup(request.user,pk,d['decision'],d['notes'])
+        else:
+            d=validate(af.StaffAccountActionForm,{**request.data,'action':action})
+            account.manage_staff_account(request.user,pk,action,d['token'],d['notes'])
+        return Response({'detail':'Staff account updated.'})
+
+
+class AssignmentView(PortalView):
+    def post(self, request, pk):
+        d=validate(lambda v: form_for('assignment',request.user,v,pk),request.data)
+        account.assign_staff_department(request.user,d['token'],pk,d['full_name'],d['email'],d['department'],d['designation'])
+        return Response({'detail':'Department assigned.'})
+
+
+class UnknownView(PortalView):
+    permission_classes = [AllowAny]
+    def get(self, request, unknown=''):
+        raise NotFound('API resource not found.')
+    post = get
+    put = get
+    patch = get
+    delete = get
+
+
+class CatalogOverviewView(PortalView):
+    def get(self, request):
+        summary=inventory_summary(request.user)
+        recipients=Recipient.objects.select_related('department')
+        q=request.query_params.get('q','').strip()
+        if q: recipients=recipients.filter(Q(identifier__icontains=q)|Q(full_name__icontains=q)|Q(email__icontains=q))
+        result={
+            'summary':[{**component_data(c),'issued':c.issued_quantity,'low_stock':c.low_stock} for c in summary],
+            'departments':list(departments_for(request.user).values('id','code','name','description')),
+            'categories':list(Category.objects.values('id','name','code','description')),
+            'recipients':page(request,recipients,lambda r:{'id':r.pk,'identifier':r.identifier,'name':r.full_name,'email':r.email,'department':r.department.code if r.department_id else '—'}),
+        }
+        if request.user.is_superuser:
+            result.update(
+                courses=list(Course.objects.values('id','name','active')),
+                branches=[{'id':b.pk,'name':b.name,'active':b.active,'department':b.department.name if b.department_id else 'Programme-specific / not assigned'} for b in AcademicBranch.objects.select_related('department')],
+                specializations=[{'id':s.pk,'name':s.name,'course':s.course.name,'active':s.active and s.course.active} for s in Specialization.objects.select_related('course')],
+            )
+        return Response(result)

@@ -37,3 +37,27 @@ backups/
 # Temporary files
 *.tmp
 *.bak
+
+# Keep local workspace data and Android sources out of the backend repository
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
+.aws/
+.codex/
+.agents/
+mobile/
+*.zip
+*.apk
+*.aab
+.gradle/
+BAG-0001.svg
+
+.venv-local/
+
+frontend/node_modules/
+frontend/dist/
+frontend/*.tsbuildinfo
+.venv-local/
+
+!.env.production.example
