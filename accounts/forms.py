@@ -40,9 +40,33 @@ class StaffSignupForm(forms.Form):
 class StaffAuthenticationForm(AuthenticationForm):
     username = forms.CharField(label='Email or username', max_length=254, widget=forms.TextInput(attrs={'autofocus': True, 'autocomplete': 'username'}))
     error_messages = {
-        'invalid_login': 'Unable to sign in. Check your email / username and password. Staff signup accounts must be approved first.',
+        'invalid_login': 'Unable to sign in. Check your email / username and password.',
         'inactive': 'This account is not active.',
     }
+
+    def get_invalid_login_error(self):
+        # The backend correctly refuses pending/inactive users. Explain that
+        # refusal only after verifying credentials, without authenticating them.
+        identifier = self.cleaned_data.get('username', '').strip()
+        password = self.cleaned_data.get('password')
+        if identifier and password:
+            matches = list(get_user_model().objects.filter(
+                Q(username__iexact=identifier) | Q(email__iexact=identifier),
+            ).select_related('staff_profile')[:2])
+            if len(matches) == 1:
+                user = matches[0]
+                profile = getattr(user, 'staff_profile', None)
+                if profile and profile.status != StaffProfile.Status.APPROVED and user.check_password(password):
+                    if profile.status == StaffProfile.Status.REJECTED:
+                        return ValidationError(
+                            'Your staff account is not approved. Your application was rejected. Please contact the superadmin.',
+                            code='staff_rejected',
+                        )
+                    return ValidationError(
+                        'Your staff account is not approved yet. It must be approved first by a superadmin before you can sign in.',
+                        code='staff_not_approved',
+                    )
+        return super().get_invalid_login_error()
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
