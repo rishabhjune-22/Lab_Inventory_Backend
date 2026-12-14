@@ -147,6 +147,17 @@ dt{color:#8a978d}dd{margin:0;color:#4c6352;overflow-wrap:anywhere}
 .catalog-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.catalog-grid .panel{margin-top:0}.catalog-row{display:flex;justify-content:space-between;gap:15px;border-top:1px solid #edf1eb;padding:14px 0;font-size:12px}
 .spare-list{display:flex;flex-wrap:wrap;gap:9px}.spare-list span{border:1px solid #e6ece3;background:#f7f9f5;padding:8px 12px;border-radius:7px;font-size:11px;color:#71826c}.spare-list b{font-weight:550;color:#426b45;margin-left:10px}
 .review-form{min-width:230px}.review-form textarea{width:100%;font-size:11px;margin-bottom:7px;min-height:58px}.review-form .actions{gap:6px}.review-form button{padding:6px 10px;font-size:10px}
+/* Staff application controls: consistent gaps for notes, actions and history. */
+.staff-actions-cell{vertical-align:top}
+.staff-actions{display:flex;flex-direction:column;align-items:stretch;gap:12px;min-width:230px;max-width:280px}
+.staff-actions .review-form{display:grid;gap:10px;min-width:0;width:100%;margin:0}
+.staff-actions .review-form input:not([type=hidden]),.staff-actions .review-form textarea{width:100%;font-size:12px;margin:0}
+.staff-actions .review-form .actions{gap:8px;align-items:stretch}
+.staff-actions .review-form button{min-height:34px;padding:8px 12px;font-size:11px;line-height:1.4;text-align:center}
+.staff-department-link{align-self:flex-start;font-size:12px;line-height:1.5}
+.staff-actions details{border-top:1px solid var(--line);padding-top:10px}
+.staff-actions summary{cursor:pointer;font-size:12px;line-height:1.5;color:var(--muted)}
+.staff-actions details p{margin:10px 0 0}
 .request-line{padding:20px;border:1px solid var(--line);border-radius:9px;margin:0 0 20px;background:#fdfefd}.request-line legend{font-size:10px;letter-spacing:.5px;font-weight:600;padding:0 8px;color:#8b998c}.request-help{font-size:11px;margin:16px 0 25px}
 .handle-request{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;border-top:1px solid var(--line);padding-top:20px;margin-top:20px}.handle-request label{display:block;font-size:11px;color:#7c8d7c;margin-bottom:7px}.handle-request input{max-width:100%;font-size:12px}.handle-request>div:nth-child(2){flex:1;min-width:190px}.handle-request>div:nth-child(2) input{width:100%}
 .cart-update{display:flex;align-items:center;gap:7px}.cart-update input[type=number]{width:80px;padding:7px 9px}.cart-update button{font-size:10px;padding:7px 10px}

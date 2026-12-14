@@ -1,5 +1,5 @@
 {% load static %}<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#174d41"><title>{% block title %}Lab Inventory · IIT Bhilai{% endblock %}</title><link rel="stylesheet" href="{% static 'inventory/style.css' %}"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#174d41"><title>{% block title %}Lab Inventory · IIT Bhilai{% endblock %}</title><link rel="stylesheet" href="{% static 'inventory/style.css' %}?v=20261214-staff-spacing"></head>
 <body class="{% if user.is_authenticated %}app-page{% else %}auth-page{% endif %}">
 {% include 'inventory/icons.html' %}<a class="skip-link" href="#main-content">Skip to content</a>
 {% if user.is_authenticated %}
