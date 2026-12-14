@@ -92,7 +92,8 @@ def issue(user, token, selections, roll, due_date=None, remarks=''):
     results = {}
     # Stable order limits lock contention for concurrent multi-item issues.
     for component_id, quantity in sorted(selections.items()):
-        component = Component.objects.select_for_update().select_related('item_type').get(pk=component_id)
+        # PostgreSQL must lock the stock row, not the nullable item-type join.
+        component = Component.objects.select_for_update(of=('self',)).select_related('item_type').get(pk=component_id)
         require_component_access(user, component)
         validate_stock(component, quantity)
         changed = Component.objects.filter(pk=component.pk, available__gte=quantity).update(available=F('available') - quantity)
