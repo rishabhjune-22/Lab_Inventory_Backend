@@ -2,6 +2,8 @@ from uuid import uuid4
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
+from django.db.models import Q
+from inventory.services.common import record_audit
 from .models import CancelledUnits, RequestCancellation, RequestLine, StockRequest
 
 
@@ -26,7 +28,14 @@ def create_request(user, token, lines, notes=''):
     ids = [pk for pk, _ in lines]
     if len(ids) != len(set(ids)):
         raise ValidationError('Select each department’s item type only once.')
-    components = {component.pk: component for component in Component.objects.select_related('department').filter(pk__in=ids)}
+    components = {
+        component.pk: component
+        for component in Component.objects.select_related('department').filter(
+            Q(department__isnull=True) | Q(department__is_active=True),
+            Q(item_type__isnull=True) | Q(item_type__is_active=True),
+            pk__in=ids,
+        )
+    }
     for pk, quantity in lines:
         if pk not in components:
             raise ValidationError('One of the selected item types no longer exists.')
@@ -43,6 +52,13 @@ def create_request(user, token, lines, notes=''):
         for pk, quantity in selected:
             RequestLine.objects.create(request=request, component=components[pk], quantity=quantity)
         requests.append(request)
+    for req in requests:
+        record_audit(
+            user, 'request', 'request_create',
+            target_type='stock_request', target_id=req.pk,
+            target_label=req.reference, department=req.department,
+            details=f'{req.lines.count()} line(s); notes: {notes or "—"}',
+        )
     # Preserve the existing service return type; callers can display every reference.
     requests[0].created_requests = requests
     return requests[0]
@@ -78,6 +94,12 @@ def handle_request(user, request_id, decision, staff_notes='', expected_return_d
         request.status = 'rejected'
     request.handled_by, request.handled_at, request.staff_notes = user, timezone.now(), staff_notes
     request.save(update_fields=['status', 'handled_by', 'handled_at', 'staff_notes'])
+    record_audit(
+        user, 'request', f'request_{decision}',
+        target_type='stock_request', target_id=request.pk,
+        target_label=request.reference, department=request.department,
+        details=staff_notes or f'Request {request.get_status_display()}',
+    )
     return request
 
 
@@ -117,6 +139,12 @@ def record_unit_cancellation(user, request, token, quantities):
         request.status = StockRequest.Status.CANCELLED
         request.cancelled_at = cancellation.created_at
         request.save(update_fields=['status', 'cancelled_at'])
+    record_audit(
+        user, 'request', 'request_cancel',
+        target_type='stock_request', target_id=request.pk,
+        target_label=request.reference, department=request.department,
+        details=f'Cancelled {sum(quantities.values())} unit(s); status: {request.status}',
+    )
     return cancellation
 
 

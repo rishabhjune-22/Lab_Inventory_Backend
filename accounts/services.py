@@ -3,6 +3,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
+from inventory.services.common import record_audit
 from .models import StaffAccountAction, StaffProfile
 
 
@@ -21,9 +22,16 @@ def submit_signup(full_name, email, department, designation, password):
         username=email, email=email, first_name=full_name,
         password=password, is_active=False, is_staff=False, is_superuser=False,
     )
-    return StaffProfile.objects.create(
+    profile = StaffProfile.objects.create(
         user=user, full_name=full_name, email=email, department=department, designation=designation,
     )
+    record_audit(
+        user, 'auth', 'staff_signup',
+        target_type='staff_profile', target_id=profile.pk,
+        target_label=f'{full_name} ({email})', department=department,
+        details=f'Designation: {designation}', actor_name=email,
+    )
+    return profile
 
 
 @transaction.atomic
@@ -47,6 +55,12 @@ def review_signup(admin, profile_id, decision, notes=''):
     profile.review_notes = notes
     profile.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_notes'])
     StaffAccountAction.objects.create(profile=profile, actor=admin, action=decision, notes=notes, created_at=profile.reviewed_at)
+    record_audit(
+        admin, 'admin', f'staff_{decision}',
+        target_type='staff_profile', target_id=profile.pk,
+        target_label=f'{profile.full_name} ({profile.email})', department=profile.department,
+        details=notes or f'Staff application {decision}d',
+    )
     return profile
 
 
@@ -79,6 +93,12 @@ def manage_staff_account(admin, profile_id, action, token, notes=''):
         raise ValidationError('Choose a valid staff account action.')
     user.save(update_fields=['is_active', 'is_staff'])
     StaffAccountAction.objects.create(profile=profile, actor=admin, action=action, token=token, notes=notes)
+    record_audit(
+        admin, 'admin', f'staff_{action}',
+        target_type='staff_profile', target_id=profile.pk,
+        target_label=f'{profile.full_name} ({profile.email})', department=profile.department,
+        details=notes or f'Staff account {action}',
+    )
     if action == 'deactivate':
         from django.contrib.sessions.models import Session
         from scanner.models import ScannerSession
@@ -144,10 +164,18 @@ def submit_requester_signup(full_name, roll_number, branch, email, course, passw
         username=email, email=email, first_name=full_name, password=password,
         is_active=True, is_staff=False, is_superuser=False,
     )
-    return RequesterProfile.objects.create(
+    profile = RequesterProfile.objects.create(
         user=user, recipient=recipient, full_name=full_name, roll_number=roll_number,
         branch=branch, branch_option=branch_option, email=email, course=course, course_option=course_option, specialization=specialization,
     )
+    record_audit(
+        user, 'auth', 'requester_signup',
+        target_type='requester_profile', target_id=profile.pk,
+        target_label=f'{full_name} ({roll_number})',
+        department=branch_option.department if branch_option else None,
+        details=f'Course: {course}; branch: {branch}',
+    )
+    return profile
 
 
 @transaction.atomic
@@ -173,6 +201,12 @@ def assign_staff_department(admin, token, user_id, full_name, email, department,
     profile.save()
     user.first_name, user.last_name, user.email = full_name, '', email
     user.save(update_fields=['first_name', 'last_name', 'email'])
+    record_audit(
+        admin, 'admin', 'staff_assign_department',
+        target_type='user', target_id=user.pk,
+        target_label=f'{full_name} ({email})', department=department,
+        details=f'Designation: {designation}',
+    )
     return profile
 
 
@@ -193,4 +227,11 @@ def save_education_option(admin, token, instance, branches=None):
         instance.branches.set(branches)
     if isinstance(instance, Specialization) and instance.academic_branch_id:
         instance.course.branches.add(instance.academic_branch)
+    record_audit(
+        admin, 'admin', f'{type(instance).__name__.lower()}_save',
+        target_type=type(instance).__name__.lower(), target_id=instance.pk,
+        target_label=str(instance),
+        department=getattr(instance, 'department', None),
+        details=f'Active: {instance.active}',
+    )
     return instance

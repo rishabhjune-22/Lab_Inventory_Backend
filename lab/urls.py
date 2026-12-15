@@ -15,7 +15,7 @@ urlpatterns = [
 
 for route in (
     'accounts/login/', 'accounts/signup/', 'accounts/signup/submitted/', 'accounts/requester/signup/',
-    'accounts/superadmin/', 'accounts/superadmin/academics/', 'accounts/superadmin/departments/new/',
+    'accounts/superadmin/', 'accounts/superadmin/academics/', 'accounts/superadmin/departments/new/', 'accounts/superadmin/audit-logs/',
     'requester/', 'requester/cart/', 'requester/requests/', 'requester/request/new/',
     'stock/receive/', 'issue/', 'return/', 'maintenance/', 'history/', 'labels/', 'requests/', 'catalog/',
 ):

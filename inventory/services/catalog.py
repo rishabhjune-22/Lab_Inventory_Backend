@@ -1,8 +1,10 @@
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction, models
-from django.db.models import Count, Q, Sum
+from django.db.models import Sum
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from ..models import Component, Department, ItemType, Operation
-from .common import log
+from .common import log, record_audit
 from ..permissions import components_for, receipt_department, require_component_access, staff_department_id
 
 
@@ -17,6 +19,44 @@ def save_catalog(user, token, instance):
         raise PermissionDenied('Only a superadmin can create or edit departments.')
     Operation.objects.create(token=token)
     model = type(instance)
+    is_new = instance.pk is None
+    if isinstance(instance, ItemType):
+        normalized = ' '.join(instance.name.split())
+        if not normalized:
+            raise ValidationError('Enter an item type name.')
+        key = normalized.casefold()
+        existing = ItemType.objects.filter(key=key).exclude(pk=instance.pk).first()
+        if existing is not None:
+            if not is_new or existing.is_active:
+                raise ValidationError('An item type with this name already exists (ignoring case).')
+            existing.is_active = True
+            existing.deleted_at = None
+            existing.deleted_by = None
+            existing.name = normalized
+            existing.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name'])
+            Component.objects.filter(item_type=existing).update(name=normalized)
+            record_audit(
+                user, 'catalog', 'item_type_restore',
+                target_type='item_type', target_id=existing.pk,
+                target_label=f'{existing.name} ({existing.barcode})',
+                details=f'Restored item type {existing.name} ({existing.barcode})',
+            )
+            return existing
+        previous_name = ItemType.objects.filter(pk=instance.pk).values_list('name', flat=True).first() if not is_new else ''
+        instance.name = normalized
+        instance.key = key
+        instance.full_clean()
+        instance.save()
+        if not is_new:
+            Component.objects.filter(item_type=instance).update(name=normalized)
+        record_audit(
+            user, 'catalog', 'item_type_create' if is_new else 'item_type_update',
+            target_type='item_type', target_id=instance.pk,
+            target_label=f'{instance.name} ({instance.barcode})',
+            details=f'Created item type {instance.name} ({instance.barcode})' if is_new else f'Renamed from "{previous_name}" to "{instance.name}" ({instance.barcode})',
+        )
+        return instance
+
     duplicates = model.objects.filter(name__iexact=instance.name).exclude(pk=instance.pk) if hasattr(instance, 'name') else model.objects.none()
     if isinstance(instance, Component):
         duplicates = duplicates.filter(department_id=instance.department_id)
@@ -26,9 +66,15 @@ def save_catalog(user, token, instance):
         original = Component.objects.get(pk=instance.pk)
         if original.name != instance.name or original.stock_type != instance.stock_type:
             raise ValidationError('Component name and stock type cannot be changed. Register a distinct component instead.')
-    is_new = instance.pk is None
     if isinstance(instance, Component) and not instance.item_type_id:
-        instance.item_type, _ = ItemType.objects.get_or_create(key=' '.join(instance.name.split()).casefold(), defaults={'name': instance.name})
+        normalized = ' '.join(instance.name.split())
+        instance.item_type, _ = ItemType.objects.get_or_create(key=normalized.casefold(), defaults={'name': normalized})
+        if not instance.item_type.is_active:
+            instance.item_type.is_active = True
+            instance.item_type.deleted_at = None
+            instance.item_type.deleted_by = None
+            instance.item_type.name = normalized
+            instance.item_type.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name'])
     instance.full_clean()
     instance.save()
     if isinstance(instance, Department) and is_new:
@@ -36,7 +82,83 @@ def save_catalog(user, token, instance):
         AcademicBranch.objects.get_or_create(name__iexact=instance.name, defaults={'name': instance.name, 'department': instance})
     if isinstance(instance, Component):
         log('catalog', user, instance, 0, details=f'Department: {instance.department or "—"}; category: {instance.category or "—"}; minimum: {instance.minimum_stock_level}; unit: {instance.unit}; description: {instance.description}')
+        record_audit(
+            user, 'catalog', 'component_create' if is_new else 'component_update',
+            target_type='component', target_id=instance.pk,
+            target_label=f'{instance.name} ({instance.barcode})',
+            department=instance.department,
+            details=f'Category: {instance.category or "—"}; min: {instance.minimum_stock_level}; unit: {instance.unit}',
+        )
+    elif isinstance(instance, Department):
+        record_audit(
+            user, 'admin', 'department_create' if is_new else 'department_update',
+            target_type='department', target_id=instance.pk,
+            target_label=str(instance), department=instance,
+            details=f'Code: {instance.code}; name: {instance.name}',
+        )
+    else:
+        kind_key = model.__name__.lower()
+        dept = getattr(instance, 'department', None)
+        record_audit(
+            user, 'catalog', f'{kind_key}_create' if is_new else f'{kind_key}_update',
+            target_type=kind_key, target_id=instance.pk,
+            target_label=str(instance), department=dept,
+            details=str(instance),
+        )
     return instance
+
+
+def _soft_delete_target(user, kind, pk):
+    if kind == 'department':
+        if not user.is_superuser:
+            raise PermissionDenied('Only a superadmin can delete or restore departments.')
+        return Department, 'admin', 'department'
+    if kind == 'item-type':
+        staff_department_id(user)
+        return ItemType, 'catalog', 'item_type'
+    raise ValidationError('Soft delete is only supported for item types and departments.')
+
+
+@transaction.atomic
+def soft_delete_catalog(user, token, kind, pk):
+    model, category, target_type = _soft_delete_target(user, kind, pk)
+    Operation.objects.create(token=token)
+    obj = get_object_or_404(model.objects.select_for_update(), pk=pk)
+    if not obj.is_active:
+        raise ValidationError('This record is already deleted.')
+    obj.is_active = False
+    obj.deleted_at = timezone.now()
+    obj.deleted_by = user
+    obj.save(update_fields=['is_active', 'deleted_at', 'deleted_by'])
+    label = f'{obj.name} ({obj.barcode})' if isinstance(obj, ItemType) else str(obj)
+    record_audit(
+        user, category, f'{target_type}_soft_delete',
+        target_type=target_type, target_id=obj.pk, target_label=label,
+        department=obj if isinstance(obj, Department) else None,
+        details=f'Soft-deleted {label}',
+    )
+    return obj
+
+
+@transaction.atomic
+def restore_catalog(user, token, kind, pk):
+    model, category, target_type = _soft_delete_target(user, kind, pk)
+    Operation.objects.create(token=token)
+    obj = get_object_or_404(model.objects.select_for_update(), pk=pk)
+    if obj.is_active:
+        raise ValidationError('This record is already active.')
+    obj.is_active = True
+    obj.deleted_at = None
+    obj.deleted_by = None
+    obj.save(update_fields=['is_active', 'deleted_at', 'deleted_by'])
+    label = f'{obj.name} ({obj.barcode})' if isinstance(obj, ItemType) else str(obj)
+    record_audit(
+        user, category, f'{target_type}_restore',
+        target_type=target_type, target_id=obj.pk, target_label=label,
+        department=obj if isinstance(obj, Department) else None,
+        details=f'Restored {label}',
+    )
+    return obj
 
 
 def inventory_summary(user):

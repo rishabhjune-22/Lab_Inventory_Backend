@@ -273,3 +273,94 @@ class RestPortalTests(TestCase):
         self.assertEqual(self.client.get(BASE+'catalog-overview/').status_code,403)
         self.client.logout()
         self.assertEqual(self.client.get(BASE+'catalog-overview/').status_code,403)
+
+    def test_receive_schema_returns_existing_item_types_and_scoped_component_defaults(self):
+        from inventory.models import ItemType
+        other_only = receive(self.other, uuid4(), 'Oscilloscope', 2, unit='units')
+        data = self.client.get(BASE + 'schemas/receive/').json()
+        names = [item['name'] for item in data['item_types']]
+        self.assertEqual(names, ['Keyboard', 'Oscilloscope', 'Red LED'])
+        self.assertTrue(all(item['barcode'].startswith('TYP-') for item in data['item_types']))
+        dept_names = {(c['name'], c['department']) for c in data['existing_components']}
+        self.assertEqual(dept_names, {('Red LED', str(self.department.pk)), ('Keyboard', str(self.department.pk))})
+        self.assertNotIn(('Oscilloscope', str(self.other_dept.pk)), dept_names)
+        keyboard = next(c for c in data['existing_components'] if c['name'] == 'Keyboard')
+        self.assertEqual(keyboard['unit'], 'units')
+        self.login_as(self.admin)
+        admin_data = self.client.get(BASE + 'schemas/receive/').json()
+        admin_pairs = {(c['name'], c['department']) for c in admin_data['existing_components']}
+        self.assertIn(('Oscilloscope', str(self.other_dept.pk)), admin_pairs)
+        self.assertEqual(ItemType.objects.count(), 3)
+        self.assertEqual(other_only.item_type.name, 'Oscilloscope')
+
+    def test_item_type_and_department_edit_soft_delete_restore_and_audit_logs(self):
+        from inventory.models import AuditLog, ItemType
+        # Staff cannot delete departments or view audit logs.
+        self.assertEqual(self.call(f"catalog/department/{self.other_dept.pk}/", self.token(), "delete").status_code, 403)
+        self.assertEqual(self.client.get(BASE + "audit-logs/").status_code, 403)
+
+        # Staff edits an item type; linked components across departments update name while keeping shared barcode.
+        led_type = self.led.item_type
+        old_barcode = led_type.barcode
+        r = self.call(f"catalog/item-type/{led_type.pk}/", self.token(name="Red LED 5mm"), "patch")
+        self.assertEqual(r.status_code, 200, r.content)
+        led_type.refresh_from_db(); self.led.refresh_from_db(); self.foreign.refresh_from_db()
+        self.assertEqual(led_type.name, "Red LED 5mm")
+        self.assertEqual(led_type.barcode, old_barcode)
+        self.assertEqual(self.led.name, "Red LED 5mm")
+        self.assertEqual(self.foreign.name, "Red LED 5mm")
+
+        # Issue 1 unit before soft-deleting so we verify open loans remain returnable.
+        self.assertEqual(self.issue(old_barcode).status_code, 200)
+        borrowing = Borrowing.objects.get(component=self.led)
+
+        # Soft-delete the item type: row stays in DB with is_active=False, hidden from active lists/receive/inventory.
+        r = self.call(f"catalog/item-type/{led_type.pk}/", self.token(), "delete")
+        self.assertEqual(r.status_code, 200, r.content)
+        led_type.refresh_from_db()
+        self.assertFalse(led_type.is_active)
+        self.assertIsNotNone(led_type.deleted_at)
+        self.assertEqual(led_type.deleted_by, self.staff)
+        receive_names = [x["name"] for x in self.client.get(BASE + "schemas/receive/").json()["item_types"]]
+        self.assertNotIn("Red LED 5mm", receive_names)
+        inv_ids = [x["id"] for x in self.client.get(BASE + "inventory/").json()["results"]]
+        self.assertNotIn(self.led.pk, inv_ids)
+        overview = self.client.get(BASE + "catalog-overview/").json()
+        self.assertNotIn(led_type.pk, [x["id"] for x in overview["item_types"]])
+        self.assertIn(led_type.pk, [x["id"] for x in overview["archived_item_types"]])
+
+        # Open borrowing remains visible and returnable even while item type is soft-deleted.
+        self.assertEqual(self.client.get(BASE + "borrowings/?roll=ROLL01").json()["count"], 1)
+        self.assertEqual(self.call("stock/return/", self.token(borrowing_id=borrowing.pk, received=1, damaged=0, close_issue=True)).status_code, 200)
+
+        # Restore soft-deleted item type.
+        r = self.call(f"catalog/item-type/{led_type.pk}/restore/", self.token())
+        self.assertEqual(r.status_code, 200, r.content)
+        led_type.refresh_from_db(); self.assertTrue(led_type.is_active); self.assertIsNone(led_type.deleted_at)
+        self.assertIn("Red LED 5mm", [x["name"] for x in self.client.get(BASE + "schemas/receive/").json()["item_types"]])
+
+        # Superadmin edits and soft-deletes a department, then restores it.
+        self.login_as(self.admin)
+        r = self.call(f"catalog/department/{self.other_dept.pk}/", self.token(name="Mechanical Lab", code="MECH", description="Updated"), "patch")
+        self.assertEqual(r.status_code, 200, r.content)
+        r = self.call(f"catalog/department/{self.other_dept.pk}/", self.token(), "delete")
+        self.assertEqual(r.status_code, 200, r.content)
+        self.other_dept.refresh_from_db()
+        self.assertFalse(self.other_dept.is_active)
+        self.assertNotIn(self.other_dept.pk, [d["id"] for d in self.client.get(BASE + "options/").json()["departments"]])
+        self.assertNotIn(self.other_dept.pk, [d["id"] for d in self.client.get(BASE + "catalog-overview/").json()["departments"]])
+        self.assertIn(self.other_dept.pk, [d["id"] for d in self.client.get(BASE + "catalog-overview/").json()["archived_departments"]])
+        r = self.call(f"catalog/department/{self.other_dept.pk}/restore/", self.token())
+        self.assertEqual(r.status_code, 200, r.content)
+        self.other_dept.refresh_from_db(); self.assertTrue(self.other_dept.is_active)
+
+        # Superadmin monitors comprehensive audit logs across categories.
+        logs_resp = self.client.get(BASE + "audit-logs/").json()
+        actions = {entry["action"] for entry in logs_resp["results"]}
+        for expected in ("item_type_update", "item_type_soft_delete", "item_type_restore", "department_update", "department_soft_delete", "department_restore", "stock_issue", "stock_return"):
+            self.assertIn(expected, actions)
+        filtered = self.client.get(BASE + "audit-logs/?category=catalog&q=Red+LED+5mm").json()
+        self.assertGreaterEqual(filtered["count"], 3)
+        self.assertGreater(AuditLog.objects.count(), 0)
+        self.login_as(self.requester)
+        self.assertEqual(self.client.get(BASE + "audit-logs/").status_code, 403)

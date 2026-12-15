@@ -13,6 +13,15 @@ class Department(models.Model):
     name = models.CharField(max_length=120, unique=True)
     code = models.CharField(max_length=15, unique=True, validators=[code_validator])
     description = models.TextField(blank=True)
+    is_active = models.BooleanField(default=True, db_default=True, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='deleted_departments',
+    )
 
     class Meta:
         ordering = ['code']
@@ -49,6 +58,15 @@ class Recipient(models.Model):
 class ItemType(models.Model):
     name = models.CharField(max_length=120)
     key = models.CharField(max_length=150, unique=True)
+    is_active = models.BooleanField(default=True, db_default=True, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='deleted_item_types',
+    )
 
     @property
     def barcode(self):
@@ -90,7 +108,14 @@ class Component(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.item_type_id:
-            self.item_type, _ = ItemType.objects.get_or_create(key=' '.join(self.name.split()).casefold(), defaults={'name': self.name})
+            normalized = ' '.join(self.name.split())
+            self.item_type, _ = ItemType.objects.get_or_create(key=normalized.casefold(), defaults={'name': normalized})
+            if not self.item_type.is_active:
+                self.item_type.is_active = True
+                self.item_type.deleted_at = None
+                self.item_type.deleted_by = None
+                self.item_type.name = normalized
+                self.item_type.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name'])
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -149,6 +174,45 @@ class Event(models.Model):
     @property
     def borrower(self):
         return self.student_roll or (self.borrowing.student_roll if self.borrowing_id else '')
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+
+class AuditLog(models.Model):
+    class Category(models.TextChoices):
+        AUTH = 'auth', 'Authentication'
+        STOCK = 'stock', 'Stock'
+        CATALOG = 'catalog', 'Catalog'
+        REQUEST = 'request', 'Requests'
+        ADMIN = 'admin', 'Administration'
+        SCANNER = 'scanner', 'Scanner'
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='audit_logs',
+    )
+    actor_name = models.CharField(max_length=150, blank=True)
+    actor_role = models.CharField(max_length=20, blank=True)
+    category = models.CharField(max_length=20, choices=Category.choices, db_index=True)
+    action = models.CharField(max_length=64, db_index=True)
+    target_type = models.CharField(max_length=50, blank=True, db_index=True)
+    target_id = models.CharField(max_length=64, blank=True)
+    target_label = models.CharField(max_length=200, blank=True)
+    department = models.ForeignKey(
+        Department,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='audit_logs',
+    )
+    department_code = models.CharField(max_length=20, blank=True)
+    details = models.TextField(blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
 
     class Meta:
         ordering = ['-created_at', '-pk']

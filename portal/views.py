@@ -18,9 +18,10 @@ from rest_framework.views import APIView
 from accounts import forms as af, services as account
 from accounts.models import StaffProfile, AcademicBranch, Course, Specialization
 from inventory import forms as cf, quantity_forms as qf, quantity as stock
-from inventory.models import Component, Department, Category, Recipient, Borrowing, Operation
-from inventory.permissions import components_for, departments_for, events_for, scope_department_field, staff_department_id
-from inventory.services import save_catalog, inventory_summary
+from inventory.models import AuditLog, Component, Department, Category, Recipient, Borrowing, Operation, ItemType
+from inventory.permissions import components_for, departments_for, events_for, scope_department_field, scoped, staff_department_id
+from inventory.services import inventory_summary, restore_catalog, save_catalog, soft_delete_catalog
+from inventory.services.common import extract_client_ip, record_audit, reset_audit_ip, set_audit_ip
 from requisitions import forms as rf, services as requests, cart as carts
 from requisitions.models import Cart, StockRequest
 from generate_barcode import barcode_svg
@@ -97,7 +98,7 @@ def validate(factory, data):
 
 CATALOG = {'component': (Component, cf.ComponentForm), 'department': (Department, cf.DepartmentForm),
            'category': (Category, cf.CategoryForm), 'recipient': (Recipient, cf.RecipientForm),
-           'course': (Course, af.CourseForm), 'branch': (AcademicBranch, af.AcademicBranchForm),
+           'item-type': (ItemType, cf.ItemTypeForm), 'course': (Course, af.CourseForm), 'branch': (AcademicBranch, af.AcademicBranchForm),
            'specialization': (Specialization, af.SpecializationForm)}
 ACADEMIC = {'course', 'branch', 'specialization'}
 
@@ -110,7 +111,12 @@ def catalog_form(kind, user, data=None, pk=None):
     else:
         staff_department_id(user)
     model, cls = CATALOG[kind]
-    qs = components_for(user) if kind == 'component' else model.objects.all()
+    if kind == 'component':
+        qs = components_for(user)
+    elif kind in ('department', 'item-type'):
+        qs = model.objects.filter(is_active=True)
+    else:
+        qs = model.objects.all()
     instance = get_object_or_404(qs, pk=pk) if pk else None
     form = cls(data, instance=instance)
     return scope_department_field(form, user) if kind == 'component' else form
@@ -170,6 +176,13 @@ def schema(form):
 class PortalView(APIView):
     permission_classes = [IsAuthenticated]
 
+    def dispatch(self, request, *args, **kwargs):
+        ip_token = set_audit_ip(extract_client_ip(request))
+        try:
+            return super().dispatch(request, *args, **kwargs)
+        finally:
+            reset_audit_ip(ip_token)
+
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         if request.method in ('POST','PATCH','PUT','DELETE') and not isinstance(request.data, dict):
@@ -200,12 +213,15 @@ class LoginView(PortalView):
         form = af.StaffAuthenticationForm(request=request._request, data=request.data)
         if not form.is_valid():
             return Response({'errors': form.errors.get_json_data()}, status=400)
-        login(request._request, form.get_user(), backend='accounts.backends.EmailOrUsernameBackend')
-        return Response({'user': user_data(form.get_user()), 'csrf': get_token(request)})
+        user = form.get_user()
+        login(request._request, user, backend='accounts.backends.EmailOrUsernameBackend')
+        record_audit(user, 'auth', 'login', target_type='user', target_id=user.pk, target_label=user.username, details='Portal sign-in')
+        return Response({'user': user_data(user), 'csrf': get_token(request)})
 
 
 class LogoutView(PortalView):
     def post(self, request):
+        record_audit(request.user, 'auth', 'logout', target_type='user', target_id=request.user.pk, target_label=request.user.username, details='Portal sign-out')
         logout(request._request)
         return Response({'detail': 'Signed out.'})
 
@@ -230,7 +246,7 @@ class SignupView(PortalView):
 class OptionsView(PortalView):
     permission_classes = [AllowAny]
     def get(self, request):
-        departments = Department.objects.all()
+        departments = Department.objects.filter(is_active=True)
         if request.user.is_authenticated and request.user.is_staff:
             departments = departments_for(request.user)
         return Response({'departments': list(departments.values('id','name','code')),
@@ -245,6 +261,23 @@ class SchemaView(PortalView):
         result={'fields': schema(form_for(kind, request.user, pk=pk))}
         if kind == 'assignment':
             result['subject']=get_object_or_404(get_user_model(),pk=pk).username
+        elif kind == 'receive':
+            result['item_types'] = [
+                {'id': item_type.pk, 'name': item_type.name, 'barcode': item_type.barcode}
+                for item_type in ItemType.objects.filter(is_active=True).order_by('name', 'pk')
+            ]
+            result['existing_components'] = [
+                {
+                    'item_type_id': component.item_type_id,
+                    'name': component.name,
+                    'department': '' if component.department_id is None else str(component.department_id),
+                    'category': '' if component.category_id is None else str(component.category_id),
+                    'stock_type': component.stock_type,
+                    'unit': component.unit,
+                    'location': component.location,
+                }
+                for component in components_for(request.user).order_by('pk')
+            ]
         return Response(result)
 
 
@@ -253,7 +286,7 @@ class InventoryView(PortalView):
         requester = not (request.user.is_staff or request.user.is_superuser)
         if requester:
             requests.requester_profile(request.user)
-        qs = (Component.objects.all() if requester else components_for(request.user)).select_related('department','category','item_type').order_by('name','pk')
+        qs = (Component.objects.filter(Q(department__isnull=True) | Q(department__is_active=True), Q(item_type__isnull=True) | Q(item_type__is_active=True)) if requester else components_for(request.user)).select_related('department','category','item_type').order_by('name','pk')
         if pk:
             if requester: raise PermissionDenied('Item details are available to staff.')
             c = get_object_or_404(qs, pk=pk)
@@ -296,7 +329,7 @@ class StockActionView(PortalView):
 
 class BorrowingsView(PortalView):
     def get(self, request, pk=None):
-        qs = Borrowing.objects.filter(component__in=components_for(request.user)).select_related('component__item_type','component__department','issued_by').order_by('-issued_at','-pk')
+        qs = scoped(request.user, Borrowing.objects.all(), 'component__department_id').select_related('component__item_type','component__department','issued_by').order_by('-issued_at','-pk')
         if pk: return Response(borrowing_data(get_object_or_404(qs,pk=pk)))
         if request.query_params.get('all') != '1': qs = qs.filter(closed_at__isnull=True)
         if request.query_params.get('roll'): qs = qs.filter(student_roll__iexact=request.query_params['roll'])
@@ -338,7 +371,7 @@ class BarcodeView(PortalView):
 class CatalogView(PortalView):
     def get(self, request, kind, pk=None):
         form=catalog_form(kind,request.user,pk=pk)
-        qs=components_for(request.user) if kind=='component' else form._meta.model.objects.all()
+        qs=components_for(request.user) if kind=='component' else (form._meta.model.objects.filter(is_active=True) if kind in ('department', 'item-type') else form._meta.model.objects.all())
         def encode(x):
             data=model_to_dict(x)
             return {'id': x.pk, 'label': str(x), 'fields': {k: [v.pk for v in value] if isinstance(value,list) and value and hasattr(value[0],'pk') else value for k,value in data.items()}}
@@ -356,6 +389,17 @@ class CatalogView(PortalView):
         form=catalog_form(kind,request.user,pk=pk)
         initial={name:form[name].value() for name in form.fields if name!='token'}
         return self.post(request,kind,pk,payload={**initial,**request.data})
+    def delete(self, request, kind, pk):
+        d=validate(cf.ActionForm,request.data)
+        obj=soft_delete_catalog(request.user,d['token'],kind,pk)
+        return Response({'id':obj.pk,'label':str(obj),'is_active':obj.is_active})
+
+
+class CatalogRestoreView(PortalView):
+    def post(self, request, kind, pk):
+        d=validate(cf.ActionForm,request.data)
+        obj=restore_catalog(request.user,d['token'],kind,pk)
+        return Response({'id':obj.pk,'label':str(obj),'is_active':obj.is_active})
 
 
 class CartView(PortalView):
@@ -491,13 +535,61 @@ class CatalogOverviewView(PortalView):
         result={
             'summary':[{**component_data(c),'issued':c.issued_quantity,'low_stock':c.low_stock} for c in summary],
             'departments':list(departments_for(request.user).values('id','code','name','description')),
+            'item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode} for t in ItemType.objects.filter(is_active=True).order_by('name','pk')],
+            'archived_item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'deleted_at':t.deleted_at} for t in ItemType.objects.filter(is_active=False).order_by('-deleted_at','name')],
             'categories':list(Category.objects.values('id','name','code','description')),
             'recipients':page(request,recipients,lambda r:{'id':r.pk,'identifier':r.identifier,'name':r.full_name,'email':r.email,'department':r.department.code if r.department_id else '—'}),
         }
         if request.user.is_superuser:
             result.update(
+                archived_departments=[{'id':d.pk,'code':d.code,'name':d.name,'description':d.description,'deleted_at':d.deleted_at} for d in Department.objects.filter(is_active=False).order_by('-deleted_at','code')],
                 courses=list(Course.objects.values('id','name','active')),
                 branches=[{'id':b.pk,'name':b.name,'active':b.active,'department':b.department.name if b.department_id else 'Programme-specific / not assigned'} for b in AcademicBranch.objects.select_related('department')],
                 specializations=[{'id':s.pk,'name':s.name,'course':s.course.name,'active':s.active and s.course.active} for s in Specialization.objects.select_related('course')],
             )
         return Response(result)
+
+
+class AuditLogView(PortalView):
+    def get(self, request):
+        account.require_superadmin(request.user)
+        qs = AuditLog.objects.all()
+        category = request.query_params.get('category', 'all').strip()
+        if category and category != 'all':
+            qs = qs.filter(category=category)
+        department = request.query_params.get('department', '').strip()
+        if department.isdigit():
+            qs = qs.filter(department_id=int(department))
+        action = request.query_params.get('action', '').strip()
+        if action:
+            qs = qs.filter(action=action)
+        q = request.query_params.get('q', '').strip()
+        if q:
+            qs = qs.filter(
+                Q(actor_name__icontains=q)
+                | Q(action__icontains=q)
+                | Q(target_type__icontains=q)
+                | Q(target_label__icontains=q)
+                | Q(department_code__icontains=q)
+                | Q(details__icontains=q)
+                | Q(ip_address__icontains=q)
+            )
+        counts = {c: AuditLog.objects.filter(category=c).count() for c in AuditLog.Category.values}
+        counts['all'] = AuditLog.objects.count()
+        def encode(entry):
+            return {
+                'id': entry.pk,
+                'created_at': entry.created_at,
+                'actor_name': entry.actor_name,
+                'actor_role': entry.actor_role,
+                'category': entry.category,
+                'category_display': entry.get_category_display(),
+                'action': entry.action,
+                'target_type': entry.target_type,
+                'target_id': entry.target_id,
+                'target_label': entry.target_label,
+                'department_code': entry.department_code,
+                'details': entry.details,
+                'ip_address': entry.ip_address or '',
+            }
+        return Response({**page(request, qs, encode, 50), 'counts': counts})

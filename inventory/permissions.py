@@ -1,5 +1,6 @@
 """Department ownership for every staff-facing inventory read and write."""
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db.models import Q
 from .models import Component, Department, Event
 
 
@@ -21,7 +22,11 @@ def scoped(user, queryset, department_field='department_id'):
 
 
 def components_for(user):
-    return scoped(user, Component.objects.all())
+    active_components = Component.objects.filter(
+        Q(department__isnull=True) | Q(department__is_active=True),
+        Q(item_type__isnull=True) | Q(item_type__is_active=True),
+    )
+    return scoped(user, active_components)
 
 
 def events_for(user):
@@ -30,21 +35,27 @@ def events_for(user):
 
 def departments_for(user):
     department_id = staff_department_id(user)
-    return Department.objects.all() if user.is_superuser else Department.objects.filter(pk=department_id)
+    active_departments = Department.objects.filter(is_active=True)
+    return active_departments if user.is_superuser else active_departments.filter(pk=department_id)
 
 
 def require_component_access(user, component):
-    if not components_for(user).filter(pk=component.pk).exists():
+    if not scoped(user, Component.objects.all()).filter(pk=component.pk).exists():
         raise PermissionDenied('This component is not in your assigned department.')
 
 
 def receipt_department(user, requested_department):
     department_id = staff_department_id(user)
+    if requested_department is not None and not requested_department.is_active:
+        raise ValidationError('This department is deleted or inactive.')
     if user.is_superuser:
         return requested_department
     if requested_department is not None and requested_department.pk != department_id:
         raise PermissionDenied('Stock must belong to your assigned department.')
-    return Department.objects.get(pk=department_id)
+    dept = Department.objects.get(pk=department_id)
+    if not dept.is_active:
+        raise ValidationError('Your assigned department is inactive.')
+    return dept
 
 
 def scope_department_field(form, user):

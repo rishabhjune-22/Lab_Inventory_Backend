@@ -2,7 +2,9 @@
 from uuid import uuid4
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
+from inventory.services.common import record_audit
 from inventory.models import Component, Operation
 from .models import Cart, CartLine, StockRequest
 from .services import create_request, requester_profile, validate_stock
@@ -19,7 +21,13 @@ def add_item(user, token, component_id, quantity):
     validate_positive_int(quantity)
     profile = requester_profile(user)
     Operation.objects.create(token=token)
-    component = get_object_or_404(Component, pk=component_id)
+    component = get_object_or_404(
+        Component.objects.filter(
+            Q(department__isnull=True) | Q(department__is_active=True),
+            Q(item_type__isnull=True) | Q(item_type__is_active=True),
+        ),
+        pk=component_id,
+    )
     cart, _ = Cart.objects.get_or_create(requester=profile)
     cart = Cart.objects.select_for_update().get(pk=cart.pk)
     line = cart.lines.filter(component=component).first()
@@ -33,6 +41,10 @@ def add_item(user, token, component_id, quantity):
     else:
         line = CartLine.objects.create(cart=cart, component=component, quantity=total)
     touch(cart)
+    if 'component' in locals() and line.pk:
+        record_audit(user, 'request', 'cart_add', target_type='component', target_id=component.pk, target_label=str(component), department=component.department, details=f'Cart quantity: {line.quantity}')
+    else:
+        record_audit(user, 'request', 'cart_update', target_type='component', target_id=line.component_id, target_label=str(line.component), department=line.component.department, details=f'Updated cart quantity to {line.quantity}')
     return line
 
 
@@ -47,6 +59,10 @@ def update_item(user, token, line_id, quantity):
     line.quantity = quantity
     line.save(update_fields=['quantity'])
     touch(cart)
+    if 'component' in locals() and line.pk:
+        record_audit(user, 'request', 'cart_add', target_type='component', target_id=component.pk, target_label=str(component), department=component.department, details=f'Cart quantity: {line.quantity}')
+    else:
+        record_audit(user, 'request', 'cart_update', target_type='component', target_id=line.component_id, target_label=str(line.component), department=line.component.department, details=f'Updated cart quantity to {line.quantity}')
     return line
 
 
@@ -60,6 +76,7 @@ def remove_item(user, token, line_id):
     if not deleted:
         raise ValidationError('This item was already removed.')
     touch(cart)
+    record_audit(user, 'request', 'cart_remove', target_type='cart_line', target_id=line_id, target_label=f'Cart line #{line_id}', details='Removed item from cart')
 
 
 @transaction.atomic
@@ -76,4 +93,5 @@ def checkout(user, revision, notes=''):
     created = create_request(user, revision, lines, notes)
     cart.lines.all().delete()
     touch(cart)
+    record_audit(user, 'request', 'cart_checkout', target_type='cart', target_id=cart.pk, target_label=f'Cart #{cart.pk}', details=f'Submitted {len(lines)} cart line(s)')
     return created

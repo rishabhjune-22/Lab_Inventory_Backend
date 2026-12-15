@@ -1,6 +1,7 @@
 import uuid
 from django import forms
-from .models import Category, Component, Department, Recipient
+from django.db.models import Q
+from .models import Category, Component, Department, ItemType, Recipient
 from .validators import validate_code, validate_recipient_id
 
 CONDITIONS = [('Good', 'Good'), ('Worn', 'Worn / usable'), ('Damaged', 'Damaged / unavailable'), ('Needs maintenance', 'Needs maintenance / unavailable')]
@@ -32,9 +33,21 @@ class CategoryForm(ClassificationForm):
         fields = ['name', 'code', 'description']
 
 
+class ItemTypeForm(ActionModelForm):
+    class Meta:
+        model = ItemType
+        fields = ['name']
+        labels = {'name': 'Item type / component name'}
+        help_texts = {'name': 'Renaming updates the shared item type and linked department stock records while preserving its shared TYP barcode.'}
+
+
 class RecipientForm(ActionModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        dept_filter = Q(is_active=True)
+        if self.instance.pk and self.instance.department_id:
+            dept_filter |= Q(pk=self.instance.department_id)
+        self.fields['department'].queryset = Department.objects.filter(dept_filter)
         if self.instance.pk:
             self.fields['identifier'].disabled = True
 
@@ -58,6 +71,7 @@ class ComponentForm(ActionModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields['department'].queryset = Department.objects.filter(is_active=True)
         if self.instance.pk:
             self.fields['name'].disabled = True
             self.fields['stock_type'].disabled = True

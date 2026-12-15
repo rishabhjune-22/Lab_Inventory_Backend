@@ -11,7 +11,7 @@ from .models import AcademicBranch, Course, Specialization, StaffProfile
 class StaffSignupForm(forms.Form):
     full_name = forms.CharField(label='Full name', max_length=150, widget=forms.TextInput(attrs={'autocomplete': 'name', 'autofocus': True}))
     email = forms.EmailField(max_length=150, widget=forms.EmailInput(attrs={'autocomplete': 'email'}))
-    department = forms.ModelChoiceField(queryset=Department.objects.all(), empty_label='Select department')
+    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True), empty_label='Select department')
     designation = forms.CharField(max_length=120, help_text='For example: Junior Technical Assistant')
     password1 = forms.CharField(label='Password', strip=False, widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}), help_text=password_validation.password_validators_help_text_html())
     password2 = forms.CharField(label='Confirm password', strip=False, widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
@@ -147,7 +147,7 @@ class RequesterSignupForm(StaffSignupForm):
 class StaffAssignmentForm(ActionForm):
     full_name = forms.CharField(max_length=150)
     email = forms.EmailField(max_length=150)
-    department = forms.ModelChoiceField(queryset=Department.objects.all())
+    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True))
     designation = forms.CharField(max_length=120)
 
 
@@ -181,3 +181,10 @@ class AcademicBranchForm(ActionModelForm):
         model = AcademicBranch
         fields = ['name', 'department', 'active']
         help_texts = {'department': 'Offering department, where applicable.', 'active': 'Available in requester branch selection when enabled.'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        dept_filter = Q(is_active=True)
+        if self.instance.pk and self.instance.department_id:
+            dept_filter |= Q(pk=self.instance.department_id)
+        self.fields['department'].queryset = Department.objects.filter(dept_filter)

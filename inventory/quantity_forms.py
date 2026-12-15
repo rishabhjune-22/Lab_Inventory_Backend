@@ -5,7 +5,7 @@ from .validators import validate_recipient_id
 
 
 class DepartmentAction(ActionForm):
-    department = forms.ModelChoiceField(queryset=Department.objects.all(), required=False, help_text='Select the issuing department. A shared barcode can exist in several departments.')
+    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True), required=False, help_text='Select the issuing department. A shared barcode can exist in several departments.')
 
 
 class ReceiptForm(DepartmentAction):

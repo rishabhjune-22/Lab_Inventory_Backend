@@ -18,6 +18,7 @@ from django.views.decorators.csrf import csrf_exempt
 from inventory import quantity
 from inventory.models import Borrowing, Component, Recipient
 from inventory.permissions import components_for, departments_for, staff_department_id
+from inventory.services.common import extract_client_ip, record_audit, reset_audit_ip, set_audit_ip
 from .models import ScannerDevice, ScannerSession, ScannerTransaction
 
 
@@ -173,6 +174,7 @@ def mutation(request, session, data, operation):
 @csrf_exempt
 def api(request, operation, key=None):
     """Session cookies never authenticate these endpoints; bearer tokens are mandatory."""
+    ip_token = set_audit_ip(extract_client_ip(request))
     try:
         expected = 'GET' if operation in ['ping','departments','lookup','recipients','active','status'] else 'POST'
         if request.method != expected: return JsonResponse({'detail':f'Use {expected}.'},status=405,headers={'Allow':expected})
@@ -203,6 +205,7 @@ def api(request, operation, key=None):
             device,_=ScannerDevice.objects.update_or_create(user=user,device_id=device_id,defaults={'label':label,'last_seen_at':timezone.now()})
             session=ScannerSession.objects.create(device=device,auth_hash=user.get_session_auth_hash(),expires_at=timezone.now()+timedelta(days=30))
             cache.delete(bucket)
+            record_audit(user, 'scanner', 'scanner_login', target_type='scanner_device', target_id=device.pk, target_label=device_id, details=f'Device: {label or device_id}')
             return JsonResponse({**tokens(session),'device_id':device_id,'departments':department_options(user),'user':{'username':user.username,'full_name':user.get_full_name() or user.username,'role':'SUPERADMIN' if user.is_superuser else 'STAFF'}})
         if operation=='refresh':
             return JsonResponse(tokens(session_for(text(data,'refresh',2048),'refresh')))
@@ -211,12 +214,15 @@ def api(request, operation, key=None):
         session=session_for(authorization[7:]); user=session.device.user
         if request.headers.get('X-Device-ID') != session.device.device_id: raise PermissionDenied('Device header does not match this session.')
         if operation=='logout':
-            session.active=False; session.save(update_fields=['active']); return JsonResponse({'status':'signed_out'})
+            session.active=False; session.save(update_fields=['active'])
+            record_audit(user, 'scanner', 'scanner_logout', target_type='scanner_device', target_id=session.device_id, target_label=session.device.device_id, details='Scanner signed out')
+            return JsonResponse({'status':'signed_out'})
         if operation=='device':
             if text(data,'device_id',64)!=session.device.device_id: raise PermissionDenied('Wrong device.')
             session.device.label=text(data,'device_label',128)
             session.device.public_key_pem=text(data,'public_key_pem',8192,False)
             session.device.save(update_fields=['label','public_key_pem'])
+            record_audit(user, 'scanner', 'scanner_device_register', target_type='scanner_device', target_id=session.device_id, target_label=session.device.device_id, details=f'Label: {session.device.label}')
             return JsonResponse({'device_id':session.device.device_id,'device_label':session.device.label,'status':'registered'})
         if operation=='departments': return JsonResponse({'results':department_options(user)})
         if operation=='lookup': return JsonResponse(profile(lookup(request,user,request.GET.get('barcode',''))))
@@ -240,3 +246,5 @@ def api(request, operation, key=None):
     except ValidationError as error: return JsonResponse({'detail':' '.join(error.messages)},status=400)
     except IntegrityError: return JsonResponse({'detail':'Transaction is already processing. Verify its status before retrying.'},status=503)
     except OperationalError: return JsonResponse({'detail':'Stock is busy. Verify transaction status, then retry the same identifier.'},status=503)
+    finally:
+        reset_audit_ip(ip_token)

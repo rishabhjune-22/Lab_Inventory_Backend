@@ -7,6 +7,7 @@ from django.db.models import F
 from django.utils import timezone
 from .models import Borrowing, Component, Event, Operation, Recipient, ItemType
 from .permissions import components_for, receipt_department, require_component_access, staff_department_id
+from .services.common import record_audit
 from .validators import validate_positive_int, validate_recipient_id, validate_non_empty
 
 
@@ -49,6 +50,12 @@ def receive(user, token, name, quantity, department=None, category=None, stock_t
     Operation.objects.create(token=token)
     name = ' '.join(validate_non_empty(name, 'Item type').split())
     item_type, _ = ItemType.objects.get_or_create(key=name.casefold(), defaults={'name': name})
+    if not item_type.is_active:
+        item_type.is_active = True
+        item_type.deleted_at = None
+        item_type.deleted_by = None
+        item_type.name = name
+        item_type.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name'])
     component, created = Component.objects.get_or_create(
         item_type=item_type, department=department,
         defaults={'name': name, 'category': category, 'stock_type': stock_type, 'unit': unit, 'location': location},
@@ -59,6 +66,13 @@ def receive(user, token, name, quantity, department=None, category=None, stock_t
     field = 'available' if condition == 'Good' else 'blocked'
     Component.objects.filter(pk=component.pk).update(**{field: F(field) + quantity}, location=location)
     event('register', user, component, quantity, details=f'{condition}; {location}; receipt: {reference or "—"}; individual units')
+    record_audit(
+        user, 'stock', 'stock_receive',
+        target_type='component', target_id=component.pk,
+        target_label=f'{component.name} ({component.barcode})',
+        department=component.department,
+        details=f'Received {quantity} {component.unit} ({condition}) at {location}; ref: {reference or "—"}',
+    )
     component.refresh_from_db()
     return component
 
@@ -103,6 +117,13 @@ def issue(user, token, selections, roll, due_date=None, remarks=''):
         if component.stock_type == 'reusable':
             borrowing = Borrowing.objects.create(component=component, student_roll=roll, recipient=recipient, quantity=quantity, issued_by=user, due_date=due_date, remarks=remarks)
         recorded = event('issue' if borrowing else 'consume', user, component, quantity, borrowing=borrowing, student_roll=roll, recipient=recipient, details=remarks)
+        record_audit(
+            user, 'stock', 'stock_issue' if borrowing else 'stock_consume',
+            target_type='component', target_id=component.pk,
+            target_label=f'{component.name} ({component.barcode})',
+            department=component.department,
+            details=f'Issued {quantity} {component.unit} to {roll}; {remarks}'.strip('; '),
+        )
         results[component.pk] = (borrowing, recorded)
     return results
 
@@ -129,6 +150,13 @@ def accept_return(user, token, borrowing_id, received, damaged=0, close_issue=Tr
     borrowing.save()
     Component.objects.filter(pk=borrowing.component_id).update(available=F('available') + received - damaged, blocked=F('blocked') + damaged)
     event('return', user, borrowing.component, received, borrowing=borrowing, missing=missing, student_roll=borrowing.student_roll, recipient=borrowing.recipient, details=f'{damaged} damaged; {borrowing.outstanding} outstanding; {remarks}')
+    record_audit(
+        user, 'stock', 'stock_return',
+        target_type='borrowing', target_id=borrowing.pk,
+        target_label=f'{borrowing.component.name} ({borrowing.component.barcode})',
+        department=borrowing.component.department,
+        details=f'Borrower {borrowing.student_roll}: received {received}, damaged {damaged}, missing {missing}; {remarks}'.strip('; '),
+    )
     return borrowing
 
 
@@ -140,3 +168,10 @@ def release_blocked(user, token, component, quantity, remarks=''):
     if not Component.objects.filter(pk=component.pk, blocked__gte=quantity).update(blocked=F('blocked') - quantity, available=F('available') + quantity):
         raise ValidationError('The quantity exceeds recorded damaged/unavailable stock.')
     event('repair', user, component, quantity, details=remarks)
+    record_audit(
+        user, 'stock', 'stock_repair',
+        target_type='component', target_id=component.pk,
+        target_label=f'{component.name} ({component.barcode})',
+        department=component.department,
+        details=f'Released {quantity} repaired {component.unit}; {remarks}'.strip('; '),
+    )
