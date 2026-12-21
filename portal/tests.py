@@ -364,3 +364,98 @@ class RestPortalTests(TestCase):
         self.assertGreater(AuditLog.objects.count(), 0)
         self.login_as(self.requester)
         self.assertEqual(self.client.get(BASE + "audit-logs/").status_code, 403)
+
+    def test_edit_item_type_and_component_stock_type(self):
+        led_type = self.led.item_type
+        self.assertEqual(led_type.stock_type, 'reusable')
+        # Edit stock_type on ItemType updates the item type and linked components across departments.
+        r = self.call(
+            f'catalog/item-type/{led_type.pk}/',
+            self.token(stock_type='consumable'),
+            'patch',
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        led_type.refresh_from_db(); self.led.refresh_from_db(); self.foreign.refresh_from_db()
+        self.assertEqual(led_type.stock_type, 'consumable')
+        self.assertEqual(self.led.stock_type, 'consumable')
+        self.assertEqual(self.foreign.stock_type, 'consumable')
+        overview = self.client.get(BASE + 'catalog-overview/').json()
+        led_row = next(x for x in overview['item_types'] if x['id'] == led_type.pk)
+        self.assertEqual(led_row['stock_type'], 'consumable')
+        # Edit stock_type back on Component via CatalogView PATCH.
+        r = self.call(
+            f'catalog/component/{self.led.pk}/',
+            self.token(stock_type='reusable'),
+            'patch',
+        )
+        self.assertEqual(r.status_code, 200, r.content)
+        self.led.refresh_from_db()
+        self.assertEqual(self.led.stock_type, 'reusable')
+        # Receive schema exposes item type stock_type.
+        schema_data = self.client.get(BASE + 'schemas/receive/').json()
+        self.assertIn('stock_type', schema_data['item_types'][0])
+        self.login_as(self.admin)
+        logs = self.client.get(BASE + 'audit-logs/?category=catalog').json()['results']
+        self.assertTrue(any('stock_type' in entry['details'] for entry in logs))
+
+    def test_web_scan_relay_auto_link_code_qr_and_permissions(self):
+        # Portal creates a Web Issue session and returns pairing code + QR payload + SVG.
+        r = self.call('web-scan/sessions/', {'mode': 'issue'})
+        self.assertEqual(r.status_code, 201, r.content)
+        ws = r.json()
+        self.assertRegex(ws['pairing_code'], r'^\d{6}$')
+        self.assertEqual(ws['qr_payload'], f"LABSCAN:WEB:{ws['pairing_code']}")
+        qr = self.client.get(BASE + f"web-scan/sessions/{ws['id']}/qr.svg")
+        self.assertEqual(qr.status_code, 200)
+        self.assertEqual(qr['Content-Type'], 'image/svg+xml')
+        self.assertIn(b'<svg', qr.content)
+
+        # Mobile login as same staff -> auto-link via web-scan/active/.
+        import json as _json
+        m = APIClient()
+        login_res = m.post(
+            '/api/v1/auth/login/',
+            _json.dumps({'username': self.staff.email, 'password': self.password, 'device_id': 'WEBSCAN-PHONE', 'device_label': 'Lab Phone'}),
+            content_type='application/json',
+        )
+        self.assertEqual(login_res.status_code, 200, login_res.content)
+        headers = {'HTTP_AUTHORIZATION': 'Bearer ' + login_res.json()['access'], 'HTTP_X_DEVICE_ID': 'WEBSCAN-PHONE', 'HTTP_X_DEPARTMENT_ID': str(self.department.pk)}
+        auto = m.get('/api/v1/web-scan/active/?mode=issue', **headers)
+        self.assertEqual(auto.status_code, 200, auto.content)
+        self.assertTrue(auto.json()['found'])
+        self.assertEqual(auto.json()['session']['session_id'], ws['id'])
+
+        # Pair by QR payload & push barcode.
+        pair = m.post('/api/v1/web-scan/pair/', _json.dumps({'qr_payload': ws['qr_payload'], 'mode': 'issue'}), content_type='application/json', **headers)
+        self.assertEqual(pair.status_code, 200, pair.content)
+        push = m.post('/api/v1/web-scan/push/', _json.dumps({'session_id': ws['id'], 'barcode': self.led.barcode}), content_type='application/json', **headers)
+        self.assertEqual(push.status_code, 201, push.content)
+        self.assertEqual(push.json()['component_name'], self.led.name)
+
+        # Portal polls events and receives the pushed scan once; after=last_id returns empty.
+        ev = self.client.get(BASE + f"web-scan/sessions/{ws['id']}/events/?after=0").json()
+        self.assertEqual(len(ev['events']), 1)
+        self.assertEqual(ev['events'][0]['barcode'], self.led.barcode)
+        self.assertEqual(ev['paired_device_label'], 'Lab Phone')
+        ev2 = self.client.get(BASE + f"web-scan/sessions/{ws['id']}/events/?after={ev['last_id']}").json()
+        self.assertEqual(len(ev2['events']), 0)
+
+        # Other department staff cannot pair to CSE session.
+        other_login = m.post(
+            '/api/v1/auth/login/',
+            _json.dumps({'username': self.other.email, 'password': self.password, 'device_id': 'OTHER-PHONE', 'device_label': 'Other Phone'}),
+            content_type='application/json',
+        ).json()
+        other_headers = {'HTTP_AUTHORIZATION': 'Bearer ' + other_login['access'], 'HTTP_X_DEVICE_ID': 'OTHER-PHONE', 'HTTP_X_DEPARTMENT_ID': str(self.other_dept.pk)}
+        denied = m.post('/api/v1/web-scan/pair/', _json.dumps({'pairing_code': ws['pairing_code'], 'mode': 'issue'}), content_type='application/json', **other_headers)
+        self.assertEqual(denied.status_code, 403)
+
+        # Closing the session prevents further pushes.
+        closed = self.call(f"web-scan/sessions/{ws['id']}/", {}, 'delete')
+        self.assertEqual(closed.status_code, 200)
+        after_close = m.post('/api/v1/web-scan/push/', _json.dumps({'session_id': ws['id'], 'barcode': self.led.barcode}), content_type='application/json', **headers)
+        self.assertEqual(after_close.status_code, 404)
+
+        # Requesters cannot create sessions.
+        self.login_as(self.requester)
+        self.assertEqual(self.call('web-scan/sessions/', {'mode': 'issue'}).status_code, 403)

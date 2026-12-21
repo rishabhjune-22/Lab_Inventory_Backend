@@ -16,5 +16,9 @@ urlpatterns = [
     path('staff/',v.StaffView.as_view()),path('staff/<int:pk>/<str:action>/',v.StaffActionView.as_view()),
     path('assignments/<int:pk>/',v.AssignmentView.as_view()),
     path('audit-logs/',v.AuditLogView.as_view()),
+    path('web-scan/sessions/',v.WebScanSessionCreateView.as_view()),
+    path('web-scan/sessions/<uuid:session_id>/',v.WebScanSessionDetailView.as_view()),
+    path('web-scan/sessions/<uuid:session_id>/qr.svg',v.WebScanSessionQrView.as_view()),
+    path('web-scan/sessions/<uuid:session_id>/events/',v.WebScanSessionEventsView.as_view()),
     path('<path:unknown>',v.UnknownView.as_view()),
 ]

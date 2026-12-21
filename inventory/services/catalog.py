@@ -33,8 +33,9 @@ def save_catalog(user, token, instance):
             existing.deleted_at = None
             existing.deleted_by = None
             existing.name = normalized
-            existing.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name'])
-            Component.objects.filter(item_type=existing).update(name=normalized)
+            existing.stock_type = instance.stock_type
+            existing.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name', 'stock_type'])
+            Component.objects.filter(item_type=existing).update(name=normalized, stock_type=instance.stock_type)
             record_audit(
                 user, 'catalog', 'item_type_restore',
                 target_type='item_type', target_id=existing.pk,
@@ -42,18 +43,26 @@ def save_catalog(user, token, instance):
                 details=f'Restored item type {existing.name} ({existing.barcode})',
             )
             return existing
-        previous_name = ItemType.objects.filter(pk=instance.pk).values_list('name', flat=True).first() if not is_new else ''
+        previous = ItemType.objects.filter(pk=instance.pk).values('name', 'stock_type').first() if not is_new else None
         instance.name = normalized
         instance.key = key
         instance.full_clean()
         instance.save()
         if not is_new:
-            Component.objects.filter(item_type=instance).update(name=normalized)
+            Component.objects.filter(item_type=instance).update(name=normalized, stock_type=instance.stock_type)
+            changes = []
+            if previous and previous['name'] != instance.name:
+                changes.append(f'name: "{previous["name"]}" -> "{instance.name}"')
+            if previous and previous['stock_type'] != instance.stock_type:
+                changes.append(f'stock_type: "{previous["stock_type"]}" -> "{instance.stock_type}"')
+            detail_text = '; '.join(changes) if changes else f'Updated {instance.name} ({instance.barcode})'
+        else:
+            detail_text = f'Created item type {instance.name} ({instance.barcode}, {instance.stock_type})'
         record_audit(
             user, 'catalog', 'item_type_create' if is_new else 'item_type_update',
             target_type='item_type', target_id=instance.pk,
             target_label=f'{instance.name} ({instance.barcode})',
-            details=f'Created item type {instance.name} ({instance.barcode})' if is_new else f'Renamed from "{previous_name}" to "{instance.name}" ({instance.barcode})',
+            details=detail_text,
         )
         return instance
 
@@ -62,13 +71,15 @@ def save_catalog(user, token, instance):
         duplicates = duplicates.filter(department_id=instance.department_id)
     if duplicates.exists():
         raise ValidationError('A record with this name already exists (ignoring case).')
+    previous_stock_type = None
     if isinstance(instance, Component) and instance.pk:
         original = Component.objects.get(pk=instance.pk)
-        if original.name != instance.name or original.stock_type != instance.stock_type:
-            raise ValidationError('Component name and stock type cannot be changed. Register a distinct component instead.')
+        if original.name != instance.name:
+            raise ValidationError('Component name cannot be changed here. Edit the shared item type instead.')
+        previous_stock_type = original.stock_type
     if isinstance(instance, Component) and not instance.item_type_id:
         normalized = ' '.join(instance.name.split())
-        instance.item_type, _ = ItemType.objects.get_or_create(key=normalized.casefold(), defaults={'name': normalized})
+        instance.item_type, _ = ItemType.objects.get_or_create(key=normalized.casefold(), defaults={'name': normalized, 'stock_type': instance.stock_type})
         if not instance.item_type.is_active:
             instance.item_type.is_active = True
             instance.item_type.deleted_at = None
@@ -81,13 +92,16 @@ def save_catalog(user, token, instance):
         from accounts.models import AcademicBranch
         AcademicBranch.objects.get_or_create(name__iexact=instance.name, defaults={'name': instance.name, 'department': instance})
     if isinstance(instance, Component):
-        log('catalog', user, instance, 0, details=f'Department: {instance.department or "—"}; category: {instance.category or "—"}; minimum: {instance.minimum_stock_level}; unit: {instance.unit}; description: {instance.description}')
+        if not is_new and previous_stock_type != instance.stock_type and not Component.objects.filter(item_type_id=instance.item_type_id).exclude(pk=instance.pk).exists():
+            ItemType.objects.filter(pk=instance.item_type_id).update(stock_type=instance.stock_type)
+        stock_type_note = f'; stock_type: {previous_stock_type} -> {instance.stock_type}' if (not is_new and previous_stock_type != instance.stock_type) else f'; stock_type: {instance.stock_type}'
+        log('catalog', user, instance, 0, details=f'Department: {instance.department or "—"}; category: {instance.category or "—"}{stock_type_note}; minimum: {instance.minimum_stock_level}; unit: {instance.unit}; description: {instance.description}')
         record_audit(
             user, 'catalog', 'component_create' if is_new else 'component_update',
             target_type='component', target_id=instance.pk,
             target_label=f'{instance.name} ({instance.barcode})',
             department=instance.department,
-            details=f'Category: {instance.category or "—"}; min: {instance.minimum_stock_level}; unit: {instance.unit}',
+            details=f'Category: {instance.category or "—"}{stock_type_note}; min: {instance.minimum_stock_level}; unit: {instance.unit}',
         )
     elif isinstance(instance, Department):
         record_audit(

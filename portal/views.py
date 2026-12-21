@@ -24,7 +24,12 @@ from inventory.services import inventory_summary, restore_catalog, save_catalog,
 from inventory.services.common import extract_client_ip, record_audit, reset_audit_ip, set_audit_ip
 from requisitions import forms as rf, services as requests, cart as carts
 from requisitions.models import Cart, StockRequest
+import secrets
+from datetime import timedelta
+from django.utils import timezone
 from generate_barcode import barcode_svg
+from generate_qr import qr_svg
+from scanner.models import WebScanEvent, WebScanSession
 from .serializers import FormSerializer, RequestSerializer, CheckoutSerializer
 
 
@@ -263,7 +268,7 @@ class SchemaView(PortalView):
             result['subject']=get_object_or_404(get_user_model(),pk=pk).username
         elif kind == 'receive':
             result['item_types'] = [
-                {'id': item_type.pk, 'name': item_type.name, 'barcode': item_type.barcode}
+                {'id': item_type.pk, 'name': item_type.name, 'barcode': item_type.barcode, 'stock_type': item_type.stock_type}
                 for item_type in ItemType.objects.filter(is_active=True).order_by('name', 'pk')
             ]
             result['existing_components'] = [
@@ -535,7 +540,7 @@ class CatalogOverviewView(PortalView):
         result={
             'summary':[{**component_data(c),'issued':c.issued_quantity,'low_stock':c.low_stock} for c in summary],
             'departments':list(departments_for(request.user).values('id','code','name','description')),
-            'item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode} for t in ItemType.objects.filter(is_active=True).order_by('name','pk')],
+            'item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'stock_type':t.stock_type,'stock_type_display':t.get_stock_type_display()} for t in ItemType.objects.filter(is_active=True).order_by('name','pk')],
             'archived_item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'deleted_at':t.deleted_at} for t in ItemType.objects.filter(is_active=False).order_by('-deleted_at','name')],
             'categories':list(Category.objects.values('id','name','code','description')),
             'recipients':page(request,recipients,lambda r:{'id':r.pk,'identifier':r.identifier,'name':r.full_name,'email':r.email,'department':r.department.code if r.department_id else '—'}),
@@ -593,3 +598,139 @@ class AuditLogView(PortalView):
                 'ip_address': entry.ip_address or '',
             }
         return Response({**page(request, qs, encode, 50), 'counts': counts})
+
+
+def _portal_web_scan_payload(ws):
+    return {
+        'id': str(ws.pk),
+        'pairing_code': ws.pairing_code,
+        'qr_payload': f'LABSCAN:WEB:{ws.pairing_code}',
+        'mode': ws.mode,
+        'department': ws.department_id,
+        'department_code': ws.department.code if ws.department_id else '',
+        'paired_device_label': ws.paired_device.label if ws.paired_device_id else '',
+        'paired_at': ws.paired_at,
+        'expires_at': ws.expires_at,
+    }
+
+
+def _new_pairing_code():
+    for _ in range(25):
+        code = f'{secrets.randbelow(900000) + 100000:06d}'
+        if not WebScanSession.objects.filter(active=True, pairing_code=code, expires_at__gt=timezone.now()).exists():
+            return code
+    raise ValidationError('Unable to allocate a pairing code. Try again.')
+
+
+def _own_web_session(user, session_id):
+    ws = get_object_or_404(WebScanSession.objects.select_related('department', 'paired_device'), pk=session_id)
+    if ws.user_id != user.pk and not user.is_superuser:
+        raise PermissionDenied('You do not have access to this scan session.')
+    return ws
+
+
+class WebScanSessionCreateView(PortalView):
+    def post(self, request):
+        dept_id = staff_department_id(request.user)
+        mode = str(request.data.get('mode', 'issue')).strip().lower()
+        if mode not in ('issue', 'return'):
+            raise ValidationError('Choose issue or return mode.')
+        renew = bool(request.data.get('renew', False))
+        department = None
+        if dept_id is not None:
+            department = Department.objects.filter(pk=dept_id, is_active=True).first()
+        else:
+            raw_dept = str(request.data.get('department', '') or '').strip()
+            if raw_dept.isdigit():
+                department = Department.objects.filter(pk=int(raw_dept), is_active=True).first()
+        now = timezone.now()
+        WebScanSession.objects.filter(active=True, expires_at__lte=now).update(active=False)
+        existing = None
+        if not renew:
+            existing = (
+                WebScanSession.objects.select_related('department', 'paired_device')
+                .filter(user=request.user, mode=mode, active=True, expires_at__gt=now)
+                .order_by('-updated_at', '-created_at')
+                .first()
+            )
+            if existing and existing.department_id != (department.pk if department else None):
+                existing.department = department
+                existing.expires_at = now + timedelta(hours=2)
+                existing.save(update_fields=['department', 'expires_at', 'updated_at'])
+        if existing:
+            existing.expires_at = now + timedelta(hours=2)
+            existing.save(update_fields=['expires_at', 'updated_at'])
+            return Response(_portal_web_scan_payload(existing))
+        WebScanSession.objects.filter(user=request.user, mode=mode, active=True).update(active=False)
+        ws = WebScanSession.objects.create(
+            pairing_code=_new_pairing_code(),
+            user=request.user,
+            department=department,
+            mode=mode,
+            expires_at=now + timedelta(hours=2),
+        )
+        record_audit(
+            request.user, 'scanner', 'web_scan_session_create',
+            target_type='web_scan_session', target_id=ws.pk,
+            target_label=f'{ws.mode}:{ws.pairing_code}',
+            department=department,
+            details=f'Started web {ws.mode} mobile scanner session',
+        )
+        return Response(_portal_web_scan_payload(ws), status=201)
+
+
+class WebScanSessionDetailView(PortalView):
+    def delete(self, request, session_id):
+        staff_department_id(request.user)
+        ws = _own_web_session(request.user, session_id)
+        ws.active = False
+        ws.save(update_fields=['active', 'updated_at'])
+        record_audit(
+            request.user, 'scanner', 'web_scan_session_close',
+            target_type='web_scan_session', target_id=ws.pk,
+            target_label=f'{ws.mode}:{ws.pairing_code}',
+            department=ws.department,
+            details=f'Closed web {ws.mode} mobile scanner session',
+        )
+        return Response({'active': False})
+
+
+class WebScanSessionQrView(PortalView):
+    def get(self, request, session_id):
+        staff_department_id(request.user)
+        ws = _own_web_session(request.user, session_id)
+        return HttpResponse(qr_svg(f'LABSCAN:WEB:{ws.pairing_code}'), content_type='image/svg+xml')
+
+
+class WebScanSessionEventsView(PortalView):
+    def get(self, request, session_id):
+        staff_department_id(request.user)
+        ws = _own_web_session(request.user, session_id)
+        now = timezone.now()
+        expired = ws.expires_at <= now
+        if expired and ws.active:
+            ws.active = False
+            ws.save(update_fields=['active', 'updated_at'])
+        raw_after = request.query_params.get('after', '0').strip()
+        after_id = int(raw_after) if raw_after.isdigit() else 0
+        rows = list(ws.events.select_related('pushed_by').filter(pk__gt=after_id).order_by('pk')[:100])
+        events = [
+            {
+                'id': ev.pk,
+                'barcode': ev.barcode,
+                'component_name': ev.component_name,
+                'pushed_by': ev.pushed_by.username if ev.pushed_by_id else '',
+                'created_at': ev.created_at,
+            }
+            for ev in rows
+        ]
+        last_id = rows[-1].pk if rows else after_id
+        return Response({
+            'active': ws.active and not expired,
+            'expired': expired,
+            'pairing_code': ws.pairing_code,
+            'paired_device_label': ws.paired_device.label if ws.paired_device_id else '',
+            'paired_at': ws.paired_at,
+            'events': events,
+            'last_id': last_id,
+        })

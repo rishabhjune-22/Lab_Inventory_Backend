@@ -78,6 +78,6 @@ def catalog_edit(request, kind, pk=None):
 
     return apply_action(request, form, save) or form_screen(
         request, form, f'{"Edit" if pk else "Add"} {label}',
-        'Catalog records organize stock and link recipients to their loans. Stock type and name stay fixed once a component is created.', 'Save record',
+        'Catalog records organize stock and link recipients to their loans. Component names stay linked to their shared item type.', 'Save record',
     )
 

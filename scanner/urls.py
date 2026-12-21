@@ -13,4 +13,7 @@ urlpatterns = [
     path('transactions/return/', api, {'operation': 'return'}),
     path('transactions/active-issues/', api, {'operation': 'active'}),
     path('transactions/status/<uuid:key>/', api, {'operation': 'status'}),
+    path('web-scan/active/', api, {'operation': 'web_active'}),
+    path('web-scan/pair/', api, {'operation': 'web_pair'}),
+    path('web-scan/push/', api, {'operation': 'web_push'}),
 ]

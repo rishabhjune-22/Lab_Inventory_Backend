@@ -55,9 +55,15 @@ class Recipient(models.Model):
         return f'{self.identifier} — {self.full_name}'
 
 
+class StockType(models.TextChoices):
+    REUSABLE = 'reusable', 'Returnable units'
+    CONSUMABLE = 'consumable', 'Consumable (used up on issue)'
+
+
 class ItemType(models.Model):
     name = models.CharField(max_length=120)
     key = models.CharField(max_length=150, unique=True)
+    stock_type = models.CharField(max_length=10, choices=StockType.choices, default=StockType.REUSABLE, db_default=StockType.REUSABLE)
     is_active = models.BooleanField(default=True, db_default=True, db_index=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey(
@@ -77,9 +83,7 @@ class ItemType(models.Model):
 
 
 class Component(models.Model):
-    class StockType(models.TextChoices):
-        REUSABLE = 'reusable', 'Returnable units'
-        CONSUMABLE = 'consumable', 'Consumable (used up on issue)'
+    StockType = StockType
 
     name = models.CharField(max_length=120)
     item_type = models.ForeignKey(ItemType, null=True, blank=True, on_delete=models.PROTECT, related_name='department_stocks')
@@ -109,7 +113,7 @@ class Component(models.Model):
     def save(self, *args, **kwargs):
         if not self.item_type_id:
             normalized = ' '.join(self.name.split())
-            self.item_type, _ = ItemType.objects.get_or_create(key=normalized.casefold(), defaults={'name': normalized})
+            self.item_type, _ = ItemType.objects.get_or_create(key=normalized.casefold(), defaults={'name': normalized, 'stock_type': self.stock_type})
             if not self.item_type.is_active:
                 self.item_type.is_active = True
                 self.item_type.deleted_at = None

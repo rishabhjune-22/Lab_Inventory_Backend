@@ -19,7 +19,7 @@ from inventory import quantity
 from inventory.models import Borrowing, Component, Recipient
 from inventory.permissions import components_for, departments_for, staff_department_id
 from inventory.services.common import extract_client_ip, record_audit, reset_audit_ip, set_audit_ip
-from .models import ScannerDevice, ScannerSession, ScannerTransaction
+from .models import ScannerDevice, ScannerSession, ScannerTransaction, WebScanEvent, WebScanSession
 
 
 class APIError(Exception):
@@ -171,12 +171,59 @@ def mutation(request, session, data, operation):
     return receipt,201
 
 
+
+
+def _web_session_payload(ws):
+    return {
+        'session_id': str(ws.pk),
+        'pairing_code': ws.pairing_code,
+        'qr_payload': f'LABSCAN:WEB:{ws.pairing_code}',
+        'mode': ws.mode,
+        'owner_username': ws.user.username,
+        'owner_name': ws.user.get_full_name() or ws.user.username,
+        'department_id': str(ws.department_id) if ws.department_id else '',
+        'department_code': ws.department.code if ws.department_id else '',
+        'expires_at': ws.expires_at.isoformat(),
+    }
+
+
+def _check_web_session_access(ws, user):
+    if user.is_superuser or ws.user_id == user.pk:
+        return
+    user_dept = staff_department_id(user)
+    if ws.department_id is not None and ws.department_id != user_dept:
+        raise PermissionDenied('This web session belongs to a different department.')
+
+
+def _extract_pairing_code(data):
+    raw = text(data, 'pairing_code', 64, False) or text(data, 'qr_payload', 128, False)
+    normalized = raw.strip().upper()
+    if normalized.startswith('LABSCAN:WEB:'):
+        normalized = normalized[len('LABSCAN:WEB:'):].strip()
+    if not re.fullmatch(r'\d{6}', normalized):
+        raise APIError('Enter a valid 6-digit pairing code or scan the web QR code.')
+    return normalized
+
+
+def _resolve_component_name(barcode, user, department_id):
+    code_num = int(barcode[4:])
+    qs = components_for(user).select_related('item_type').filter(item_type_id=code_num)
+    if department_id:
+        qs = qs.filter(department_id=department_id)
+    comp = qs.first()
+    if comp:
+        return comp.name
+    from inventory.models import ItemType
+    it = ItemType.objects.filter(pk=code_num, is_active=True).first()
+    return it.name if it else ''
+
+
 @csrf_exempt
 def api(request, operation, key=None):
     """Session cookies never authenticate these endpoints; bearer tokens are mandatory."""
     ip_token = set_audit_ip(extract_client_ip(request))
     try:
-        expected = 'GET' if operation in ['ping','departments','lookup','recipients','active','status'] else 'POST'
+        expected = 'GET' if operation in ['ping','departments','lookup','recipients','active','status','web_active'] else 'POST'
         if request.method != expected: return JsonResponse({'detail':f'Use {expected}.'},status=405,headers={'Allow':expected})
         data = {}
         if expected=='POST':
@@ -239,6 +286,57 @@ def api(request, operation, key=None):
         if operation=='status':
             record=ScannerTransaction.objects.filter(key=key,device=session.device).first()
             return JsonResponse({'idempotency_key':str(key),'found':bool(record),'status':'CONFIRMED' if record else 'NOT_FOUND','receipt':record.receipt if record else None})
+        if operation=='web_active':
+            now = timezone.now()
+            WebScanSession.objects.filter(active=True, expires_at__lte=now).update(active=False)
+            mode = request.GET.get('mode', '').strip().lower()
+            qs = WebScanSession.objects.select_related('user', 'department').filter(active=True, user=user, expires_at__gt=now)
+            if mode in ('issue', 'return'):
+                qs = qs.filter(mode=mode)
+            dept_header = request.headers.get('X-Department-ID', '').strip()
+            if dept_header.isdigit():
+                qs = qs.filter(Q(department_id=int(dept_header)) | Q(department__isnull=True))
+            ws = qs.order_by('-updated_at', '-created_at').first()
+            if not ws:
+                return JsonResponse({'found': False, 'session': None})
+            ws.paired_device = session.device
+            ws.paired_at = now
+            ws.save(update_fields=['paired_device', 'paired_at', 'updated_at'])
+            return JsonResponse({'found': True, 'session': _web_session_payload(ws)})
+        if operation=='web_pair':
+            now = timezone.now()
+            WebScanSession.objects.filter(active=True, expires_at__lte=now).update(active=False)
+            code = _extract_pairing_code(data)
+            ws = WebScanSession.objects.select_related('user', 'department').filter(active=True, pairing_code=code, expires_at__gt=now).first()
+            if not ws:
+                raise APIError('Pairing code not found or expired.', 404)
+            _check_web_session_access(ws, user)
+            mode = text(data, 'mode', 16, False).lower()
+            if mode in ('issue', 'return') and ws.mode != mode:
+                raise APIError(f'This pairing code is for Web {ws.mode.capitalize()}, not Web {mode.capitalize()}.', 400)
+            ws.paired_device = session.device
+            ws.paired_at = now
+            ws.save(update_fields=['paired_device', 'paired_at', 'updated_at'])
+            record_audit(user, 'scanner', 'web_scan_pair', target_type='web_scan_session', target_id=ws.pk, target_label=f'{ws.mode}:{ws.pairing_code}', department=ws.department, details=f'Paired device {session.device.device_id}')
+            return JsonResponse({'session': _web_session_payload(ws)})
+        if operation=='web_push':
+            now = timezone.now()
+            ws_id = uuid(data.get('session_id'))
+            barcode = text(data, 'barcode', 30).upper()
+            if not re.fullmatch(r'TYP-\d{6,12}', barcode):
+                raise APIError('Scan a shared TYP barcode.')
+            ws = WebScanSession.objects.select_related('user', 'department').filter(pk=ws_id, active=True, expires_at__gt=now).first()
+            if not ws:
+                raise APIError('Web scan session is closed or expired. Reconnect to the web page.', 404)
+            _check_web_session_access(ws, user)
+            comp_name = _resolve_component_name(barcode, user, ws.department_id)
+            ev = WebScanEvent.objects.create(session=ws, barcode=barcode, component_name=comp_name, device=session.device, pushed_by=user)
+            ws.paired_device = session.device
+            ws.paired_at = now
+            ws.expires_at = now + timedelta(hours=2)
+            ws.save(update_fields=['paired_device', 'paired_at', 'expires_at', 'updated_at'])
+            record_audit(user, 'scanner', f'web_scan_push_{ws.mode}', target_type='web_scan_session', target_id=ws.pk, target_label=barcode, department=ws.department, details=f'Sent {barcode} ({comp_name or "unknown"}) to web {ws.mode}')
+            return JsonResponse({'event_id': ev.pk, 'barcode': ev.barcode, 'component_name': ev.component_name, 'mode': ws.mode, 'session_id': str(ws.pk), 'pairing_code': ws.pairing_code, 'created_at': ev.created_at.isoformat()}, status=201)
         receipt,status=mutation(request,session,data,operation)
         return JsonResponse(receipt,status=status)
     except APIError as error: return JsonResponse({'detail':error.message},status=error.status)

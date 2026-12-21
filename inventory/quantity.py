@@ -49,7 +49,7 @@ def receive(user, token, name, quantity, department=None, category=None, stock_t
     department = receipt_department(user, department)
     Operation.objects.create(token=token)
     name = ' '.join(validate_non_empty(name, 'Item type').split())
-    item_type, _ = ItemType.objects.get_or_create(key=name.casefold(), defaults={'name': name})
+    item_type, _ = ItemType.objects.get_or_create(key=name.casefold(), defaults={'name': name, 'stock_type': stock_type})
     if not item_type.is_active:
         item_type.is_active = True
         item_type.deleted_at = None
