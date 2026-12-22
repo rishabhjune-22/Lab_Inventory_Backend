@@ -14,6 +14,7 @@ class Department(models.Model):
     code = models.CharField(max_length=15, unique=True, validators=[code_validator])
     description = models.TextField(blank=True)
     is_active = models.BooleanField(default=True, db_default=True, db_index=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -65,6 +66,7 @@ class ItemType(models.Model):
     key = models.CharField(max_length=150, unique=True)
     stock_type = models.CharField(max_length=10, choices=StockType.choices, default=StockType.REUSABLE, db_default=StockType.REUSABLE)
     is_active = models.BooleanField(default=True, db_default=True, db_index=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -114,12 +116,13 @@ class Component(models.Model):
         if not self.item_type_id:
             normalized = ' '.join(self.name.split())
             self.item_type, _ = ItemType.objects.get_or_create(key=normalized.casefold(), defaults={'name': normalized, 'stock_type': self.stock_type})
-            if not self.item_type.is_active:
+            if not self.item_type.is_active or self.item_type.is_deleted:
                 self.item_type.is_active = True
+                self.item_type.is_deleted = False
                 self.item_type.deleted_at = None
                 self.item_type.deleted_by = None
                 self.item_type.name = normalized
-                self.item_type.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name'])
+                self.item_type.save(update_fields=['is_active', 'is_deleted', 'deleted_at', 'deleted_by', 'name'])
         super().save(*args, **kwargs)
 
     def __str__(self):

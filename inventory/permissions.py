@@ -23,8 +23,8 @@ def scoped(user, queryset, department_field='department_id'):
 
 def components_for(user):
     active_components = Component.objects.filter(
-        Q(department__isnull=True) | Q(department__is_active=True),
-        Q(item_type__isnull=True) | Q(item_type__is_active=True),
+        Q(department__isnull=True) | Q(department__is_active=True, department__is_deleted=False),
+        Q(item_type__isnull=True) | Q(item_type__is_active=True, item_type__is_deleted=False),
     )
     return scoped(user, active_components)
 
@@ -35,7 +35,7 @@ def events_for(user):
 
 def departments_for(user):
     department_id = staff_department_id(user)
-    active_departments = Department.objects.filter(is_active=True)
+    active_departments = Department.objects.filter(is_active=True, is_deleted=False)
     return active_departments if user.is_superuser else active_departments.filter(pk=department_id)
 
 

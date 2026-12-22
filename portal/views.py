@@ -118,8 +118,8 @@ def catalog_form(kind, user, data=None, pk=None):
     model, cls = CATALOG[kind]
     if kind == 'component':
         qs = components_for(user)
-    elif kind in ('department', 'item-type'):
-        qs = model.objects.filter(is_active=True)
+    elif kind in ('department', 'item-type', 'course', 'branch', 'specialization'):
+        qs = model.objects.filter(is_deleted=False)
     else:
         qs = model.objects.all()
     instance = get_object_or_404(qs, pk=pk) if pk else None
@@ -251,13 +251,13 @@ class SignupView(PortalView):
 class OptionsView(PortalView):
     permission_classes = [AllowAny]
     def get(self, request):
-        departments = Department.objects.filter(is_active=True)
+        departments = Department.objects.filter(is_active=True, is_deleted=False)
         if request.user.is_authenticated and request.user.is_staff:
             departments = departments_for(request.user)
         return Response({'departments': list(departments.values('id','name','code')),
-                         'courses': [{'id': c.pk, 'name': c.name, 'branches': list(c.branches.filter(active=True).values_list('pk',flat=True))} for c in Course.objects.filter(active=True)],
-                         'branches': list(AcademicBranch.objects.filter(active=True).values('id','name','department_id')),
-                         'specializations': list(Specialization.objects.filter(active=True, course__active=True, academic_branch__active=True).values('id','name','course_id','academic_branch_id'))})
+                         'courses': [{'id': c.pk, 'name': c.name, 'branches': list(c.branches.filter(active=True, is_deleted=False).values_list('pk',flat=True))} for c in Course.objects.filter(active=True, is_deleted=False)],
+                         'branches': list(AcademicBranch.objects.filter(active=True, is_deleted=False).values('id','name','department_id')),
+                         'specializations': list(Specialization.objects.filter(active=True, is_deleted=False, course__active=True, course__is_deleted=False, academic_branch__active=True, academic_branch__is_deleted=False).values('id','name','course_id','academic_branch_id'))})
 
 
 class SchemaView(PortalView):
@@ -269,7 +269,7 @@ class SchemaView(PortalView):
         elif kind == 'receive':
             result['item_types'] = [
                 {'id': item_type.pk, 'name': item_type.name, 'barcode': item_type.barcode, 'stock_type': item_type.stock_type}
-                for item_type in ItemType.objects.filter(is_active=True).order_by('name', 'pk')
+                for item_type in ItemType.objects.filter(is_active=True, is_deleted=False).order_by('name', 'pk')
             ]
             result['existing_components'] = [
                 {
@@ -291,7 +291,7 @@ class InventoryView(PortalView):
         requester = not (request.user.is_staff or request.user.is_superuser)
         if requester:
             requests.requester_profile(request.user)
-        qs = (Component.objects.filter(Q(department__isnull=True) | Q(department__is_active=True), Q(item_type__isnull=True) | Q(item_type__is_active=True)) if requester else components_for(request.user)).select_related('department','category','item_type').order_by('name','pk')
+        qs = (Component.objects.filter(Q(department__isnull=True) | Q(department__is_active=True, department__is_deleted=False), Q(item_type__isnull=True) | Q(item_type__is_active=True, item_type__is_deleted=False)) if requester else components_for(request.user)).select_related('department','category','item_type').order_by('name','pk')
         if pk:
             if requester: raise PermissionDenied('Item details are available to staff.')
             c = get_object_or_404(qs, pk=pk)
@@ -376,7 +376,7 @@ class BarcodeView(PortalView):
 class CatalogView(PortalView):
     def get(self, request, kind, pk=None):
         form=catalog_form(kind,request.user,pk=pk)
-        qs=components_for(request.user) if kind=='component' else (form._meta.model.objects.filter(is_active=True) if kind in ('department', 'item-type') else form._meta.model.objects.all())
+        qs=components_for(request.user) if kind=='component' else (form._meta.model.objects.filter(is_deleted=False) if kind in ('department', 'item-type', 'course', 'branch', 'specialization') else form._meta.model.objects.all())
         def encode(x):
             data=model_to_dict(x)
             return {'id': x.pk, 'label': str(x), 'fields': {k: [v.pk for v in value] if isinstance(value,list) and value and hasattr(value[0],'pk') else value for k,value in data.items()}}
@@ -397,14 +397,14 @@ class CatalogView(PortalView):
     def delete(self, request, kind, pk):
         d=validate(cf.ActionForm,request.data)
         obj=soft_delete_catalog(request.user,d['token'],kind,pk)
-        return Response({'id':obj.pk,'label':str(obj),'is_active':obj.is_active})
+        return Response({'id':obj.pk,'label':str(obj),'is_deleted':obj.is_deleted})
 
 
 class CatalogRestoreView(PortalView):
     def post(self, request, kind, pk):
         d=validate(cf.ActionForm,request.data)
         obj=restore_catalog(request.user,d['token'],kind,pk)
-        return Response({'id':obj.pk,'label':str(obj),'is_active':obj.is_active})
+        return Response({'id':obj.pk,'label':str(obj),'is_deleted':obj.is_deleted})
 
 
 class CartView(PortalView):
@@ -483,7 +483,7 @@ class RequestActionView(PortalView):
 class StaffView(PortalView):
     def get(self, request):
         account.require_superadmin(request.user)
-        qs=StaffProfile.objects.select_related('user','department','reviewed_by').prefetch_related('account_actions__actor')
+        qs=StaffProfile.objects.filter(is_deleted=False).select_related('user','department','reviewed_by').prefetch_related('account_actions__actor')
         status=request.query_params.get('status','pending')
         if status=='inactive': qs=qs.filter(status='approved',user__is_active=False)
         elif status!='all': qs=qs.filter(status=status)
@@ -494,10 +494,10 @@ class StaffView(PortalView):
                     'requested_at':p.requested_at,'status':p.status,'active':p.user.is_active,'superuser':p.user.is_superuser,
                     'review_notes':p.review_notes,'reviewed_at':p.reviewed_at,'reviewed_by':(p.reviewed_by.get_full_name() or p.reviewed_by.username) if p.reviewed_by_id else '',
                     'history':[{'action':a.get_action_display(),'date':a.created_at,'notes':a.notes,'actor':(a.actor.get_full_name() or a.actor.username) if a.actor_id else 'Historical review'} for a in p.account_actions.all()]}
-        unassigned=get_user_model().objects.filter(is_staff=True,staff_profile__isnull=True)
-        return Response({**page(request,qs,encode,25),'counts':{**{v:StaffProfile.objects.filter(status=v).count() for v in StaffProfile.Status.values},'departments':Department.objects.count()},
-                         'active_count':StaffProfile.objects.filter(status='approved',user__is_active=True).count(),
-                         'inactive_count':StaffProfile.objects.filter(status='approved',user__is_active=False).count(),
+        unassigned=get_user_model().objects.filter(is_staff=True,staff_profile__isnull=True,is_active=True)
+        return Response({**page(request,qs,encode,25),'counts':{**{v:StaffProfile.objects.filter(is_deleted=False,status=v).count() for v in StaffProfile.Status.values},'departments':Department.objects.filter(is_deleted=False).count()},
+                         'active_count':StaffProfile.objects.filter(is_deleted=False,status='approved',user__is_active=True).count(),
+                         'inactive_count':StaffProfile.objects.filter(is_deleted=False,status='approved',user__is_active=False).count(),
                          'unassigned':[{'id':u.pk,'name':u.get_full_name() or u.username,'username':u.username,'email':u.email,'active':u.is_active,'superuser':u.is_superuser} for u in unassigned]})
 
 
@@ -508,6 +508,10 @@ class StaffActionView(PortalView):
         if action=='review':
             d=validate(af.StaffReviewForm,request.data)
             account.review_signup(request.user,pk,d['decision'],d['notes'])
+        elif action=='delete':
+            d=validate(af.StaffAccountActionForm,{**request.data,'action':'delete'})
+            account.soft_delete_staff(request.user,pk,d['token'],d['notes'])
+            return Response({'detail':'Staff account deleted.','is_deleted':True})
         else:
             d=validate(af.StaffAccountActionForm,{**request.data,'action':action})
             account.manage_staff_account(request.user,pk,action,d['token'],d['notes'])
@@ -540,17 +544,17 @@ class CatalogOverviewView(PortalView):
         result={
             'summary':[{**component_data(c),'issued':c.issued_quantity,'low_stock':c.low_stock} for c in summary],
             'departments':list(departments_for(request.user).values('id','code','name','description')),
-            'item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'stock_type':t.stock_type,'stock_type_display':t.get_stock_type_display()} for t in ItemType.objects.filter(is_active=True).order_by('name','pk')],
-            'archived_item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'deleted_at':t.deleted_at} for t in ItemType.objects.filter(is_active=False).order_by('-deleted_at','name')],
+            'item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'stock_type':t.stock_type,'stock_type_display':t.get_stock_type_display()} for t in ItemType.objects.filter(is_active=True,is_deleted=False).order_by('name','pk')],
+            'archived_item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'deleted_at':t.deleted_at} for t in ItemType.objects.filter(is_deleted=True).order_by('-deleted_at','name')],
             'categories':list(Category.objects.values('id','name','code','description')),
             'recipients':page(request,recipients,lambda r:{'id':r.pk,'identifier':r.identifier,'name':r.full_name,'email':r.email,'department':r.department.code if r.department_id else '—'}),
         }
         if request.user.is_superuser:
             result.update(
-                archived_departments=[{'id':d.pk,'code':d.code,'name':d.name,'description':d.description,'deleted_at':d.deleted_at} for d in Department.objects.filter(is_active=False).order_by('-deleted_at','code')],
-                courses=list(Course.objects.values('id','name','active')),
-                branches=[{'id':b.pk,'name':b.name,'active':b.active,'department':b.department.name if b.department_id else 'Programme-specific / not assigned'} for b in AcademicBranch.objects.select_related('department')],
-                specializations=[{'id':s.pk,'name':s.name,'course':s.course.name,'active':s.active and s.course.active} for s in Specialization.objects.select_related('course')],
+                archived_departments=[{'id':d.pk,'code':d.code,'name':d.name,'description':d.description,'deleted_at':d.deleted_at} for d in Department.objects.filter(is_deleted=True).order_by('-deleted_at','code')],
+                courses=list(Course.objects.filter(is_deleted=False).values('id','name','active')),
+                branches=[{'id':b.pk,'name':b.name,'active':b.active,'department':b.department.name if b.department_id else 'Programme-specific / not assigned'} for b in AcademicBranch.objects.filter(is_deleted=False).select_related('department')],
+                specializations=[{'id':s.pk,'name':s.name,'course':s.course.name,'active':s.active and s.course.active and not s.course.is_deleted} for s in Specialization.objects.filter(is_deleted=False).select_related('course')],
             )
         return Response(result)
 

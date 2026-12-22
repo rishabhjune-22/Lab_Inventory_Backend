@@ -459,3 +459,56 @@ class RestPortalTests(TestCase):
         # Requesters cannot create sessions.
         self.login_as(self.requester)
         self.assertEqual(self.call('web-scan/sessions/', {'mode': 'issue'}).status_code, 403)
+
+    def test_soft_delete_courses_branches_specializations_and_staff(self):
+        from accounts.models import AcademicBranch, Course, Specialization, StaffProfile
+        from inventory.models import AuditLog
+
+        # Staff cannot delete academic options or staff accounts.
+        self.assertEqual(self.call(f'catalog/course/{self.course.pk}/', self.token(), 'delete').status_code, 403)
+        self.assertEqual(self.call(f'catalog/branch/{self.branch.pk}/', self.token(), 'delete').status_code, 403)
+        self.assertEqual(self.call(f'catalog/specialization/{self.specialization.pk}/', self.token(), 'delete').status_code, 403)
+        self.assertEqual(self.call(f'staff/{self.other.staff_profile.pk}/delete/', self.token()).status_code, 403)
+
+        # Superadmin soft-deletes specialization, branch, course -> is_deleted=True in DB and hidden from options/overview.
+        self.login_as(self.admin)
+        for kind, model, obj in (
+            ('specialization', Specialization, self.specialization),
+            ('branch', AcademicBranch, self.branch),
+            ('course', Course, self.course),
+        ):
+            r = self.call(f'catalog/{kind}/{obj.pk}/', self.token(), 'delete')
+            self.assertEqual(r.status_code, 200, r.content)
+            self.assertTrue(r.json()['is_deleted'])
+            obj.refresh_from_db()
+            self.assertTrue(obj.is_deleted)
+            self.assertFalse(obj.active)
+            self.assertIsNotNone(obj.deleted_at)
+            self.assertEqual(obj.deleted_by, self.admin)
+            self.assertTrue(model.objects.filter(pk=obj.pk, is_deleted=True).exists())
+
+        opts = self.client.get(BASE + 'options/').json()
+        self.assertNotIn(self.course.pk, [x['id'] for x in opts['courses']])
+        self.assertNotIn(self.branch.pk, [x['id'] for x in opts['branches']])
+        self.assertNotIn(self.specialization.pk, [x['id'] for x in opts['specializations']])
+        ov = self.client.get(BASE + 'catalog-overview/').json()
+        self.assertNotIn(self.course.pk, [x['id'] for x in ov['courses']])
+        self.assertNotIn(self.branch.pk, [x['id'] for x in ov['branches']])
+        self.assertNotIn(self.specialization.pk, [x['id'] for x in ov['specializations']])
+
+        # Superadmin soft-deletes a staff account -> is_deleted=True, user inactive, excluded from staff lists/counts.
+        target_profile = self.other.staff_profile
+        r = self.call(f'staff/{target_profile.pk}/delete/', self.token(notes='Left institute'))
+        self.assertEqual(r.status_code, 200, r.content)
+        target_profile.refresh_from_db()
+        self.other.refresh_from_db()
+        self.assertTrue(target_profile.is_deleted)
+        self.assertFalse(self.other.is_active)
+        self.assertIsNotNone(target_profile.deleted_at)
+        self.assertEqual(target_profile.deleted_by, self.admin)
+        self.assertTrue(StaffProfile.objects.filter(pk=target_profile.pk, is_deleted=True).exists())
+        staff_list = self.client.get(BASE + 'staff/?status=all').json()
+        self.assertNotIn(target_profile.pk, [x['id'] for x in staff_list['results']])
+        actions = set(AuditLog.objects.values_list('action', flat=True))
+        for expected in ('specialization_soft_delete', 'branch_soft_delete', 'course_soft_delete', 'staff_soft_delete'):
+            self.assertIn(expected, actions)

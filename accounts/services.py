@@ -40,6 +40,8 @@ def review_signup(admin, profile_id, decision, notes=''):
     if decision not in ['approve', 'reject']:
         raise ValidationError('Choose approve or reject.')
     profile = StaffProfile.objects.select_for_update().select_related('user').get(pk=profile_id)
+    if profile.is_deleted:
+        raise ValidationError('This staff record has been deleted.')
     if profile.status != StaffProfile.Status.PENDING:
         raise ValidationError('This application has already been reviewed. No account changes were made.')
     user = profile.user
@@ -71,6 +73,8 @@ def manage_staff_account(admin, profile_id, action, token, notes=''):
     user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
     if user.is_superuser or user.pk == admin.pk:
         raise ValidationError('Superadmin accounts cannot be changed through staff management.')
+    if profile.is_deleted:
+        raise ValidationError('This staff record has been deleted.')
     if not token or StaffAccountAction.objects.filter(token=token).exists():
         raise ValidationError('This action was already submitted. Refresh the staff list.')
     if action == 'reapprove':
@@ -100,13 +104,44 @@ def manage_staff_account(admin, profile_id, action, token, notes=''):
         details=notes or f'Staff account {action}',
     )
     if action == 'deactivate':
-        from django.contrib.sessions.models import Session
-        from scanner.models import ScannerSession
-        ScannerSession.objects.filter(device__user=user, active=True).update(active=False)
-        # Remove this user's sessions so activation requires a fresh login.
-        for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
-            if str(session.get_decoded().get('_auth_user_id')) == str(user.pk):
-                session.delete()
+        revoke_user_sessions(user)
+    return profile
+
+
+def revoke_user_sessions(user):
+    from django.contrib.sessions.models import Session
+    from scanner.models import ScannerSession
+    ScannerSession.objects.filter(device__user=user, active=True).update(active=False)
+    for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+        if str(session.get_decoded().get('_auth_user_id')) == str(user.pk):
+            session.delete()
+
+
+@transaction.atomic
+def soft_delete_staff(admin, profile_id, token, notes=''):
+    require_superadmin(admin)
+    profile = StaffProfile.objects.select_for_update().get(pk=profile_id)
+    user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
+    if user.is_superuser or user.pk == admin.pk:
+        raise ValidationError('Superadmin accounts cannot be deleted through staff management.')
+    if not token or StaffAccountAction.objects.filter(token=token).exists():
+        raise ValidationError('This action was already submitted. Refresh the staff list.')
+    if profile.is_deleted:
+        raise ValidationError('This staff account is already deleted.')
+    profile.is_deleted = True
+    profile.deleted_at = timezone.now()
+    profile.deleted_by = admin
+    profile.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by'])
+    user.is_active = False
+    user.save(update_fields=['is_active'])
+    StaffAccountAction.objects.create(profile=profile, actor=admin, action='delete', token=token, notes=notes)
+    revoke_user_sessions(user)
+    record_audit(
+        admin, 'admin', 'staff_soft_delete',
+        target_type='staff_profile', target_id=profile.pk,
+        target_label=f'{profile.full_name} ({profile.email})', department=profile.department,
+        details=notes or 'Soft-deleted staff account (is_deleted=True)',
+    )
     return profile
 
 
@@ -127,20 +162,20 @@ def submit_requester_signup(full_name, roll_number, branch, email, course, passw
     from .models import AcademicBranch, Course, RequesterProfile, Specialization
     branch_option = None
     if isinstance(branch, AcademicBranch):
-        branch_option = AcademicBranch.objects.filter(pk=branch.pk, active=True).first()
+        branch_option = AcademicBranch.objects.filter(pk=branch.pk, active=True, is_deleted=False).first()
         if branch_option is None:
             raise ValidationError('Select an available branch.')
         branch = branch_option.name
     course_option = None
     if isinstance(course, Course):
-        course_option = Course.objects.filter(pk=course.pk, active=True).first()
+        course_option = Course.objects.filter(pk=course.pk, active=True, is_deleted=False).first()
         if course_option is None:
             raise ValidationError('Select an available course.')
         course = course_option.name
     else:
         # Compatibility for existing internal callers and imported profile snapshots.
-        course_option = Course.objects.filter(name__iexact=course, active=True).first()
-    if course_option is not None and branch_option is not None and not course_option.branches.filter(pk=branch_option.pk, active=True).exists():
+        course_option = Course.objects.filter(name__iexact=course, active=True, is_deleted=False).first()
+    if course_option is not None and branch_option is not None and not course_option.branches.filter(pk=branch_option.pk, active=True, is_deleted=False).exists():
         raise ValidationError('Select a branch offered by the selected course.')
     if specialization is not None:
         specialization = Specialization.objects.filter(pk=specialization.pk, active=True, course__active=True).filter(Q(academic_branch__isnull=True) | Q(academic_branch__active=True)).first()

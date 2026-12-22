@@ -11,7 +11,7 @@ from .models import AcademicBranch, Course, Specialization, StaffProfile
 class StaffSignupForm(forms.Form):
     full_name = forms.CharField(label='Full name', max_length=150, widget=forms.TextInput(attrs={'autocomplete': 'name', 'autofocus': True}))
     email = forms.EmailField(max_length=150, widget=forms.EmailInput(attrs={'autocomplete': 'email'}))
-    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True), empty_label='Select department')
+    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True, is_deleted=False), empty_label='Select department')
     designation = forms.CharField(max_length=120, help_text='For example: Junior Technical Assistant')
     password1 = forms.CharField(label='Password', strip=False, widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}), help_text=password_validation.password_validators_help_text_html())
     password2 = forms.CharField(label='Confirm password', strip=False, widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
@@ -84,7 +84,7 @@ class StaffReviewForm(forms.Form):
 
 
 class StaffAccountActionForm(ActionForm):
-    action = forms.ChoiceField(choices=[('reapprove', 'Approve rejected staff'), ('activate', 'Activate account'), ('deactivate', 'Deactivate account')])
+    action = forms.ChoiceField(choices=[('reapprove', 'Approve rejected staff'), ('activate', 'Activate account'), ('deactivate', 'Deactivate account'), ('delete', 'Delete account')])
     notes = forms.CharField(max_length=500, required=False)
 
 
@@ -94,12 +94,12 @@ class RequesterSignupForm(StaffSignupForm):
     designation = None
     roll_number = forms.CharField(label='Roll number', max_length=50)
     branch = forms.ModelChoiceField(
-        queryset=AcademicBranch.objects.filter(active=True), label='Branch / discipline', empty_label='Select branch / discipline',
+        queryset=AcademicBranch.objects.filter(active=True, is_deleted=False), label='Branch / discipline', empty_label='Select branch / discipline',
         help_text='Select your course first, then choose one of its branches.',
     )
-    course = forms.ModelChoiceField(queryset=Course.objects.filter(active=True), empty_label='Select course')
+    course = forms.ModelChoiceField(queryset=Course.objects.filter(active=True, is_deleted=False), empty_label='Select course')
     specialization = forms.ModelChoiceField(
-        queryset=Specialization.objects.filter(active=True, course__active=True).filter(Q(academic_branch__isnull=True) | Q(academic_branch__active=True)).select_related('course'),
+        queryset=Specialization.objects.filter(active=True, is_deleted=False, course__active=True, course__is_deleted=False).filter(Q(academic_branch__isnull=True) | Q(academic_branch__active=True)).select_related('course'),
         required=False, empty_label='No specialization / not applicable',
         help_text='Optional. Options follow your selected course and branch.',
     )
@@ -113,11 +113,11 @@ class RequesterSignupForm(StaffSignupForm):
             course_id = self.data.get('course', '')
             branch_id = self.data.get('branch', '')
             if self.valid_id(course_id):
-                self.fields['branch'].queryset = AcademicBranch.objects.filter(active=True, courses__pk=course_id, courses__active=True).distinct()
+                self.fields['branch'].queryset = AcademicBranch.objects.filter(active=True, is_deleted=False, courses__pk=course_id, courses__active=True, courses__is_deleted=False).distinct()
                 if self.valid_id(branch_id):
                     self.fields['specialization'].queryset = Specialization.objects.filter(
-                        active=True, course_id=course_id, course__active=True,
-                        academic_branch_id=branch_id, academic_branch__active=True,
+                        active=True, is_deleted=False, course_id=course_id, course__active=True, course__is_deleted=False,
+                        academic_branch_id=branch_id, academic_branch__active=True, academic_branch__is_deleted=False,
                         academic_branch__courses__pk=course_id,
                     ).select_related('course').distinct()
 
@@ -147,7 +147,7 @@ class RequesterSignupForm(StaffSignupForm):
 class StaffAssignmentForm(ActionForm):
     full_name = forms.CharField(max_length=150)
     email = forms.EmailField(max_length=150)
-    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True))
+    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True, is_deleted=False))
     designation = forms.CharField(max_length=120)
 
 

@@ -50,12 +50,13 @@ def receive(user, token, name, quantity, department=None, category=None, stock_t
     Operation.objects.create(token=token)
     name = ' '.join(validate_non_empty(name, 'Item type').split())
     item_type, _ = ItemType.objects.get_or_create(key=name.casefold(), defaults={'name': name, 'stock_type': stock_type})
-    if not item_type.is_active:
+    if not item_type.is_active or item_type.is_deleted:
         item_type.is_active = True
+        item_type.is_deleted = False
         item_type.deleted_at = None
         item_type.deleted_by = None
         item_type.name = name
-        item_type.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name'])
+        item_type.save(update_fields=['is_active', 'is_deleted', 'deleted_at', 'deleted_by', 'name'])
     component, created = Component.objects.get_or_create(
         item_type=item_type, department=department,
         defaults={'name': name, 'category': category, 'stock_type': stock_type, 'unit': unit, 'location': location},

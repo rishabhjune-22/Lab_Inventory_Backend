@@ -21,6 +21,9 @@ class StaffProfile(models.Model):
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='reviewed_staff_profiles')
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_notes = models.CharField(max_length=500, blank=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_staff_profiles')
 
     class Meta:
         ordering = ['-requested_at', '-pk']
@@ -37,6 +40,7 @@ class StaffAccountAction(models.Model):
         REAPPROVE = 'reapprove', 'Approved previously rejected application'
         ACTIVATE = 'activate', 'Activated account'
         DEACTIVATE = 'deactivate', 'Deactivated account'
+        DELETE = 'delete', 'Deleted account'
 
     profile = models.ForeignKey(StaffProfile, on_delete=models.PROTECT, related_name='account_actions')
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='staff_account_actions')
@@ -77,6 +81,9 @@ class Course(models.Model):
     branches = models.ManyToManyField('AcademicBranch', blank=True, related_name='courses')
     name = models.CharField(max_length=100, unique=True)
     active = models.BooleanField(default=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_courses')
 
     class Meta:
         ordering = ['name']
@@ -91,6 +98,9 @@ class Specialization(models.Model):
     course = models.ForeignKey(Course, on_delete=models.PROTECT, related_name='specializations')
     name = models.CharField(max_length=120)
     active = models.BooleanField(default=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_specializations')
 
     class Meta:
         ordering = ['course__name', 'name']
@@ -104,6 +114,9 @@ class AcademicBranch(models.Model):
     name = models.CharField(max_length=120, unique=True)
     department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT, related_name='academic_branches')
     active = models.BooleanField(default=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_branches')
 
     class Meta:
         ordering = ['name']

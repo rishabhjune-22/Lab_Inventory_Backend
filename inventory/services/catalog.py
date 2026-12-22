@@ -30,11 +30,12 @@ def save_catalog(user, token, instance):
             if not is_new or existing.is_active:
                 raise ValidationError('An item type with this name already exists (ignoring case).')
             existing.is_active = True
+            existing.is_deleted = False
             existing.deleted_at = None
             existing.deleted_by = None
             existing.name = normalized
             existing.stock_type = instance.stock_type
-            existing.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name', 'stock_type'])
+            existing.save(update_fields=['is_active', 'is_deleted', 'deleted_at', 'deleted_by', 'name', 'stock_type'])
             Component.objects.filter(item_type=existing).update(name=normalized, stock_type=instance.stock_type)
             record_audit(
                 user, 'catalog', 'item_type_restore',
@@ -80,12 +81,13 @@ def save_catalog(user, token, instance):
     if isinstance(instance, Component) and not instance.item_type_id:
         normalized = ' '.join(instance.name.split())
         instance.item_type, _ = ItemType.objects.get_or_create(key=normalized.casefold(), defaults={'name': normalized, 'stock_type': instance.stock_type})
-        if not instance.item_type.is_active:
+        if not instance.item_type.is_active or instance.item_type.is_deleted:
             instance.item_type.is_active = True
+            instance.item_type.is_deleted = False
             instance.item_type.deleted_at = None
             instance.item_type.deleted_by = None
             instance.item_type.name = normalized
-            instance.item_type.save(update_fields=['is_active', 'deleted_at', 'deleted_by', 'name'])
+            instance.item_type.save(update_fields=['is_active', 'is_deleted', 'deleted_at', 'deleted_by', 'name'])
     instance.full_clean()
     instance.save()
     if isinstance(instance, Department) and is_new:
@@ -130,7 +132,18 @@ def _soft_delete_target(user, kind, pk):
     if kind == 'item-type':
         staff_department_id(user)
         return ItemType, 'catalog', 'item_type'
-    raise ValidationError('Soft delete is only supported for item types and departments.')
+    if kind in ('course', 'branch', 'specialization'):
+        if not user.is_superuser:
+            raise PermissionDenied('Only a superadmin can delete academic options.')
+        from accounts.models import AcademicBranch, Course, Specialization
+        mapping = {
+            'course': (Course, 'course'),
+            'branch': (AcademicBranch, 'branch'),
+            'specialization': (Specialization, 'specialization'),
+        }
+        model, target_type = mapping[kind]
+        return model, 'admin', target_type
+    raise ValidationError('Soft delete is only supported for item types, departments, courses, branches, and specializations.')
 
 
 @transaction.atomic
@@ -138,18 +151,25 @@ def soft_delete_catalog(user, token, kind, pk):
     model, category, target_type = _soft_delete_target(user, kind, pk)
     Operation.objects.create(token=token)
     obj = get_object_or_404(model.objects.select_for_update(), pk=pk)
-    if not obj.is_active:
+    if obj.is_deleted:
         raise ValidationError('This record is already deleted.')
-    obj.is_active = False
+    obj.is_deleted = True
     obj.deleted_at = timezone.now()
     obj.deleted_by = user
-    obj.save(update_fields=['is_active', 'deleted_at', 'deleted_by'])
+    fields = ['is_deleted', 'deleted_at', 'deleted_by']
+    if hasattr(obj, 'is_active'):
+        obj.is_active = False
+        fields.append('is_active')
+    if hasattr(obj, 'active'):
+        obj.active = False
+        fields.append('active')
+    obj.save(update_fields=fields)
     label = f'{obj.name} ({obj.barcode})' if isinstance(obj, ItemType) else str(obj)
     record_audit(
         user, category, f'{target_type}_soft_delete',
         target_type=target_type, target_id=obj.pk, target_label=label,
         department=obj if isinstance(obj, Department) else None,
-        details=f'Soft-deleted {label}',
+        details=f'Soft-deleted {label} (is_deleted=True)',
     )
     return obj
 
@@ -159,18 +179,25 @@ def restore_catalog(user, token, kind, pk):
     model, category, target_type = _soft_delete_target(user, kind, pk)
     Operation.objects.create(token=token)
     obj = get_object_or_404(model.objects.select_for_update(), pk=pk)
-    if obj.is_active:
+    if not obj.is_deleted:
         raise ValidationError('This record is already active.')
-    obj.is_active = True
+    obj.is_deleted = False
     obj.deleted_at = None
     obj.deleted_by = None
-    obj.save(update_fields=['is_active', 'deleted_at', 'deleted_by'])
+    fields = ['is_deleted', 'deleted_at', 'deleted_by']
+    if hasattr(obj, 'is_active'):
+        obj.is_active = True
+        fields.append('is_active')
+    if hasattr(obj, 'active'):
+        obj.active = True
+        fields.append('active')
+    obj.save(update_fields=fields)
     label = f'{obj.name} ({obj.barcode})' if isinstance(obj, ItemType) else str(obj)
     record_audit(
         user, category, f'{target_type}_restore',
         target_type=target_type, target_id=obj.pk, target_label=label,
         department=obj if isinstance(obj, Department) else None,
-        details=f'Restored {label}',
+        details=f'Restored {label} (is_deleted=False)',
     )
     return obj
 
