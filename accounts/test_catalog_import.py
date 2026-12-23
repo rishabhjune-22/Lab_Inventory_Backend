@@ -87,7 +87,7 @@ class OfficialAcademicCatalogTests(TestCase):
         self.assertEqual(len(response.context['branch_options']), 25)
         self.assertContains(response, 'Data Science and Artificial Intelligence')
         self.assertRedirects(self.client.post(reverse('requester_signup'), {
-            'full_name': 'Student', 'roll_number': 'ROLL01', 'branch': branch.pk,
+            'full_name': 'Student', 'roll_number': 'ROLL01', 'contact_number': '+91 9876543210', 'branch': branch.pk,
             'email': 'student@example.test', 'course': btech.pk, 'specialization': specialization.pk,
             'password1': 'Student-pass-2026', 'password2': 'Student-pass-2026',
         }), reverse('requester_stock'))

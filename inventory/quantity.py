@@ -126,7 +126,54 @@ def issue(user, token, selections, roll, due_date=None, remarks=''):
             details=f'Issued {quantity} {component.unit} to {roll}; {remarks}'.strip('; '),
         )
         results[component.pk] = (borrowing, recorded)
+
+    issued_summary = []
+    due_borrowing_ids = []
+    for cid, (borrowing, recorded) in results.items():
+        comp = recorded.component
+        issued_summary.append({
+            'name': comp.name,
+            'barcode': comp.barcode,
+            'quantity': recorded.quantity,
+            'unit': comp.unit,
+            'department': comp.department.name if comp.department_id else 'Unassigned',
+            'stock_type': comp.get_stock_type_display(),
+            'due_date': due_date.isoformat() if (borrowing and due_date) else '',
+            'borrowing_id': borrowing.pk if borrowing else None,
+        })
+        if borrowing is not None and due_date is not None:
+            due_borrowing_ids.append(borrowing.pk)
+    rec_email = recipient.email if recipient else ''
+    rec_name = recipient.full_name if recipient else roll
+    due_str = due_date.isoformat() if due_date else None
+    transaction.on_commit(lambda: _safe_send_issue_emails(roll, rec_email, rec_name, issued_summary, due_str, remarks, due_borrowing_ids))
     return results
+
+
+def _safe_send_issue_emails(roll, rec_email, rec_name, issued_summary, due_str, remarks, due_borrowing_ids):
+    from accounts.models import RequesterProfile
+    from .services.emails import send_due_date_notice_email, send_items_issued_email
+    requester = RequesterProfile.objects.filter(roll_number__iexact=roll).first()
+    if requester:
+        rec_email = rec_email or requester.email
+        rec_name = requester.full_name or rec_name
+    if rec_email:
+        items_with_b = []
+        for item in issued_summary:
+            b = Borrowing.objects.filter(pk=item['borrowing_id']).first() if item['borrowing_id'] else None
+            items_with_b.append({**item, 'borrowing': b})
+        send_items_issued_email(rec_email, rec_name, items_with_b, due_date=due_str, remarks=remarks, requester=requester)
+    for bid in due_borrowing_ids:
+        b = Borrowing.objects.select_related('component', 'component__item_type', 'component__department', 'recipient').filter(pk=bid).first()
+        if b is not None:
+            send_due_date_notice_email(b)
+
+
+def _safe_send_return_email(borrowing_id, received, damaged, missing, remarks):
+    from .services.emails import send_return_successful_email
+    b = Borrowing.objects.select_related('component', 'component__item_type', 'component__department', 'recipient').filter(pk=borrowing_id).first()
+    if b is not None:
+        send_return_successful_email(b, received, damaged, missing, remarks=remarks)
 
 
 @transaction.atomic
@@ -158,6 +205,8 @@ def accept_return(user, token, borrowing_id, received, damaged=0, close_issue=Tr
         department=borrowing.component.department,
         details=f'Borrower {borrowing.student_roll}: received {received}, damaged {damaged}, missing {missing}; {remarks}'.strip('; '),
     )
+    b_id = borrowing.pk
+    transaction.on_commit(lambda: _safe_send_return_email(b_id, received, damaged, missing, remarks))
     return borrowing
 
 

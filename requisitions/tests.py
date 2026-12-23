@@ -25,7 +25,7 @@ class RequesterSignupTests(TestCase):
 
     def data(self, **overrides):
         return {
-            'full_name': 'Student Requester', 'roll_number': '2026CS001', 'branch': self.branch.pk,
+            'full_name': 'Student Requester', 'roll_number': '2026CS001', 'contact_number': '+91 9876543210', 'branch': self.branch.pk,
             'email': 'student@example.test', 'course': self.course.pk,
             'password1': 'Requester-pass-2026', 'password2': 'Requester-pass-2026', **overrides,
         }

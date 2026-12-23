@@ -25,7 +25,7 @@ class EducationCatalogTests(TestCase):
 
     def signup_data(self, **overrides):
         return {
-            'full_name': 'Student', 'roll_number': 'ROLL01', 'branch': self.branch.pk,
+            'full_name': 'Student', 'roll_number': 'ROLL01', 'contact_number': '+91 9876543210', 'branch': self.branch.pk,
             'email': 'student@example.test', 'course': self.btech.pk, 'specialization': self.ai.pk,
             'password1': 'Student-pass-2026', 'password2': 'Student-pass-2026', **overrides,
         }

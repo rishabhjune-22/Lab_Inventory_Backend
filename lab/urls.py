@@ -16,12 +16,14 @@ urlpatterns = [
 for route in (
     'accounts/login/', 'accounts/signup/', 'accounts/signup/submitted/', 'accounts/requester/signup/',
     'accounts/superadmin/', 'accounts/superadmin/academics/', 'accounts/superadmin/departments/new/', 'accounts/superadmin/audit-logs/',
+    'accounts/superadmin/requesters/', 'accounts/superadmin/requesters/new/',
     'requester/', 'requester/cart/', 'requester/requests/', 'requester/request/new/',
-    'stock/receive/', 'issue/', 'return/', 'maintenance/', 'history/', 'labels/', 'requests/', 'catalog/',
+    'stock/receive/', 'issue/', 'return/', 'maintenance/', 'history/', 'labels/', 'requests/', 'catalog/', 'reports/',
 ):
     urlpatterns.append(path(route, index))
 urlpatterns += [
     re_path(r'^stock/\d+/$', index),
+    re_path(r'^requesters/\d+/$', index),
     re_path(r'^catalog/[^/]+/(?:new|\d+)/$', index),
-    re_path(r'^accounts/superadmin/(?:assignment/\d+/|staff/\d+/department/|education/(?:branch|course|specialization)/(?:new|\d+)/)$', index),
+    re_path(r'^accounts/superadmin/(?:assignment/\d+/|staff/\d+/department/|requesters/\d+/|education/(?:branch|course|specialization)/(?:new|\d+)/)$', index),
 ]

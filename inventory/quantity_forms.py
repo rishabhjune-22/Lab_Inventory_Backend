@@ -5,12 +5,12 @@ from .validators import validate_recipient_id
 
 
 class DepartmentAction(ActionForm):
-    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True), required=False, help_text='Select the issuing department. A shared barcode can exist in several departments.')
+    department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True, is_deleted=False), required=False, help_text='Select the issuing department. A shared barcode can exist in several departments.')
 
 
 class ReceiptForm(DepartmentAction):
     name = forms.CharField(max_length=120, label='Item type / component name')
-    category = forms.ModelChoiceField(queryset=Category.objects.all(), required=False)
+    category = forms.ModelChoiceField(queryset=Category.objects.filter(is_deleted=False), required=False)
     stock_type = forms.ChoiceField(choices=Component.StockType.choices)
     quantity = forms.IntegerField(min_value=1, max_value=1000000, label='Individual units received')
     unit = forms.CharField(max_length=30, initial='pcs')

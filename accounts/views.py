@@ -147,6 +147,7 @@ def requester_signup(request):
         try:
             profile = submit_requester_signup(
                 data['full_name'], data['roll_number'], data['branch'], data['email'], data['course'], data['password1'], data['specialization'],
+                contact_number=data.get('contact_number', ''),
             )
         except ValidationError as error:
             form.add_error(None, error)

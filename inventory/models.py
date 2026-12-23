@@ -35,6 +35,9 @@ class Category(models.Model):
     name = models.CharField(max_length=120, unique=True)
     code = models.CharField(max_length=15, unique=True, validators=[code_validator])
     description = models.TextField(blank=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_categorys')
 
     class Meta:
         ordering = ['name']
@@ -48,6 +51,9 @@ class Recipient(models.Model):
     full_name = models.CharField(max_length=150)
     email = models.EmailField(unique=True)
     department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_recipients')
 
     class Meta:
         ordering = ['full_name']
@@ -98,6 +104,9 @@ class Component(models.Model):
     stock_type = models.CharField(max_length=10, choices=StockType.choices, default=StockType.REUSABLE)
     unit = models.CharField(max_length=30, default='pcs')
     minimum_stock_level = models.PositiveIntegerField(default=0)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_components')
 
     class Meta:
         constraints = [
@@ -143,6 +152,9 @@ class Borrowing(models.Model):
     closed_at = models.DateTimeField(null=True, blank=True)
     closed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='quantity_returns')
     remarks = models.CharField(max_length=400, blank=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_borrowings')
 
     @property
     def outstanding(self):
@@ -160,6 +172,9 @@ class Borrowing(models.Model):
 class Operation(models.Model):
     token = models.UUIDField(primary_key=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_operations')
 
 
 class Event(models.Model):
@@ -177,6 +192,9 @@ class Event(models.Model):
     missing = models.PositiveIntegerField(default=0)
     details = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_events')
 
     @property
     def borrower(self):
@@ -194,6 +212,9 @@ class AuditLog(models.Model):
         REQUEST = 'request', 'Requests'
         ADMIN = 'admin', 'Administration'
         SCANNER = 'scanner', 'Scanner'
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_auditlogs')
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     actor = models.ForeignKey(
@@ -223,3 +244,39 @@ class AuditLog(models.Model):
 
     class Meta:
         ordering = ['-created_at', '-pk']
+
+
+class EmailLog(models.Model):
+    class EventType(models.TextChoices):
+        ACCOUNT_CREATED = 'account_created', 'Account created'
+        ITEM_ISSUED = 'item_issued', 'Item issued'
+        DUE_DATE_NOTICE = 'due_date_notice', 'Return due date'
+        DUE_REMINDER_5D = 'due_reminder_5d', 'Return reminder (5 days left)'
+        DUE_REMINDER_TODAY = 'due_reminder_today', 'Return reminder (due today)'
+        RETURN_SUCCESS = 'return_success', 'Return successful'
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_emaillogs')
+
+    class Status(models.TextChoices):
+        SENT = 'sent', 'Sent'
+        SKIPPED = 'skipped', 'Skipped (not configured)'
+        FAILED = 'failed', 'Failed'
+
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    event_type = models.CharField(max_length=32, choices=EventType.choices, db_index=True)
+    recipient_email = models.EmailField(max_length=150)
+    recipient_name = models.CharField(max_length=150, blank=True)
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    status = models.CharField(max_length=16, choices=Status.choices, db_index=True)
+    error = models.TextField(blank=True)
+    borrowing = models.ForeignKey(Borrowing, null=True, blank=True, on_delete=models.SET_NULL, related_name='email_logs')
+    requester = models.ForeignKey('accounts.RequesterProfile', null=True, blank=True, on_delete=models.SET_NULL, related_name='email_logs')
+    dedupe_key = models.CharField(max_length=160, null=True, blank=True, unique=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+    def __str__(self):
+        return f'{self.get_event_type_display()} -> {self.recipient_email} ({self.status})'

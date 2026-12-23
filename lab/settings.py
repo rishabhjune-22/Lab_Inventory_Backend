@@ -107,3 +107,14 @@ CSRF_FAILURE_VIEW = 'portal.csrf.failure'
 
 # Separate Docker frontend; leave empty to serve the local bundled React build.
 PORTAL_FRONTEND_URL = os.environ.get("PORTAL_FRONTEND_URL", "").rstrip("/")
+
+# Transactional email configuration (leave blank until SMTP credentials are ready).
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = os.environ.get('EMAIL_HOST', '').strip()
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT') or '587')
+EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '').strip()
+EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', '1').strip().lower() in ('1', 'true', 'yes', 'on')
+EMAIL_USE_SSL = os.environ.get('EMAIL_USE_SSL', '0').strip().lower() in ('1', 'true', 'yes', 'on')
+DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', '').strip()
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT') or '15')

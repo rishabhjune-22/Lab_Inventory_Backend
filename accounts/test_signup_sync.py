@@ -26,7 +26,7 @@ class SignupSynchronizationTests(TestCase):
 
     def data(self, **changes):
         return {
-            'full_name': 'Student', 'roll_number': 'ROLL01', 'email': 'student@example.test',
+            'full_name': 'Student', 'roll_number': 'ROLL01', 'contact_number': '+91 9876543210', 'email': 'student@example.test',
             'course': self.mtech.pk, 'branch': self.cse.pk, 'specialization': self.ai.pk,
             'password1': 'Student-pass-2026', 'password2': 'Student-pass-2026', **changes,
         }

@@ -11,6 +11,9 @@ class StockRequest(models.Model):
         FULFILLED = 'fulfilled', 'Issued'
         REJECTED = 'rejected', 'Rejected'
         CANCELLED = 'cancelled', 'Cancelled'
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_requisitions_stockrequests')
 
     requester = models.ForeignKey('accounts.RequesterProfile', on_delete=models.PROTECT, related_name='stock_requests')
     token = models.UUIDField(unique=True)
@@ -52,6 +55,9 @@ class RequestLine(models.Model):
     cancelled_quantity = models.PositiveIntegerField(default=0)
     borrowing = models.ForeignKey('inventory.Borrowing', null=True, blank=True, on_delete=models.PROTECT)
     event = models.ForeignKey('inventory.Event', null=True, blank=True, on_delete=models.PROTECT)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_requisitions_requestlines')
 
     class Meta:
         ordering = ['pk']
@@ -74,12 +80,18 @@ class Cart(models.Model):
     requester = models.OneToOneField('accounts.RequesterProfile', on_delete=models.CASCADE, related_name='cart')
     revision = models.UUIDField(default=uuid4, editable=False)
     updated_at = models.DateTimeField(auto_now=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_requisitions_carts')
 
 
 class CartLine(models.Model):
     cart = models.ForeignKey(Cart, on_delete=models.CASCADE, related_name='lines')
     component = models.ForeignKey('inventory.Component', null=True, blank=True, on_delete=models.PROTECT)
     quantity = models.PositiveIntegerField()
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_requisitions_cartlines')
 
     class Meta:
         ordering = ['pk']
@@ -99,6 +111,9 @@ class RequestCancellation(models.Model):
     token = models.UUIDField(unique=True)
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     created_at = models.DateTimeField(default=timezone.now)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_requisitions_requestcancellations')
 
     class Meta:
         ordering = ['-created_at', '-pk']
@@ -108,6 +123,9 @@ class CancelledUnits(models.Model):
     cancellation = models.ForeignKey(RequestCancellation, on_delete=models.CASCADE, related_name='lines')
     line = models.ForeignKey(RequestLine, on_delete=models.PROTECT, related_name='cancellation_entries')
     quantity = models.PositiveIntegerField()
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_requisitions_cancelledunitss')
 
     class Meta:
         constraints = [

@@ -10,6 +10,9 @@ class ScannerDevice(models.Model):
     label = models.CharField(max_length=128)
     public_key_pem = models.TextField(blank=True)
     last_seen_at = models.DateTimeField(default=timezone.now)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_scanner_scannerdevices')
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=['user', 'device_id'], name='scanner_user_device_unique')]
@@ -22,6 +25,9 @@ class ScannerSession(models.Model):
     active = models.BooleanField(default=True)
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(default=timezone.now)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_scanner_scannersessions')
 
 
 class ScannerTransaction(models.Model):
@@ -33,12 +39,18 @@ class ScannerTransaction(models.Model):
     payload_hash = models.CharField(max_length=64)
     receipt = models.JSONField(default=dict)
     created_at = models.DateTimeField(default=timezone.now)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_scanner_scannertransactions')
 
 
 class WebScanSession(models.Model):
     class Mode(models.TextChoices):
         ISSUE = 'issue', 'Web issue'
         RETURN = 'return', 'Web return'
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_scanner_webscansessions')
 
     id = models.UUIDField(primary_key=True, default=uuid4, editable=False)
     pairing_code = models.CharField(max_length=6, db_index=True)
@@ -63,6 +75,9 @@ class WebScanEvent(models.Model):
     device = models.ForeignKey(ScannerDevice, null=True, blank=True, on_delete=models.SET_NULL)
     pushed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL)
     created_at = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_scanner_webscanevents')
 
     class Meta:
         ordering = ['pk']

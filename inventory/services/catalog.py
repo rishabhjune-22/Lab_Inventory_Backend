@@ -3,7 +3,7 @@ from django.db import transaction, models
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ..models import Component, Department, ItemType, Operation
+from ..models import Category, Component, Department, ItemType, Operation, Recipient
 from .common import log, record_audit
 from ..permissions import components_for, receipt_department, require_component_access, staff_department_id
 
@@ -132,6 +132,15 @@ def _soft_delete_target(user, kind, pk):
     if kind == 'item-type':
         staff_department_id(user)
         return ItemType, 'catalog', 'item_type'
+    if kind == 'category':
+        staff_department_id(user)
+        return Category, 'catalog', 'category'
+    if kind == 'recipient':
+        staff_department_id(user)
+        return Recipient, 'catalog', 'recipient'
+    if kind == 'component':
+        staff_department_id(user)
+        return Component, 'catalog', 'component'
     if kind in ('course', 'branch', 'specialization'):
         if not user.is_superuser:
             raise PermissionDenied('Only a superadmin can delete academic options.')
@@ -151,6 +160,8 @@ def soft_delete_catalog(user, token, kind, pk):
     model, category, target_type = _soft_delete_target(user, kind, pk)
     Operation.objects.create(token=token)
     obj = get_object_or_404(model.objects.select_for_update(), pk=pk)
+    if isinstance(obj, Component):
+        require_component_access(user, obj)
     if obj.is_deleted:
         raise ValidationError('This record is already deleted.')
     obj.is_deleted = True
@@ -179,6 +190,8 @@ def restore_catalog(user, token, kind, pk):
     model, category, target_type = _soft_delete_target(user, kind, pk)
     Operation.objects.create(token=token)
     obj = get_object_or_404(model.objects.select_for_update(), pk=pk)
+    if isinstance(obj, Component):
+        require_component_access(user, obj)
     if not obj.is_deleted:
         raise ValidationError('This record is already active.')
     obj.is_deleted = False

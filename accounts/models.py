@@ -41,6 +41,9 @@ class StaffAccountAction(models.Model):
         ACTIVATE = 'activate', 'Activated account'
         DEACTIVATE = 'deactivate', 'Deactivated account'
         DELETE = 'delete', 'Deleted account'
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_accounts_staffaccountactions')
 
     profile = models.ForeignKey(StaffProfile, on_delete=models.PROTECT, related_name='account_actions')
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='staff_account_actions')
@@ -58,6 +61,7 @@ class RequesterProfile(models.Model):
     recipient = models.OneToOneField('inventory.Recipient', on_delete=models.PROTECT, related_name='requester_profile')
     full_name = models.CharField(max_length=150)
     roll_number = models.CharField(max_length=50, unique=True)
+    contact_number = models.CharField(max_length=20, blank=True, db_default='')
     branch = models.CharField(max_length=120)
     branch_option = models.ForeignKey('AcademicBranch', null=True, blank=True, on_delete=models.PROTECT, related_name='requesters')
     email = models.EmailField(max_length=150, unique=True)
@@ -65,6 +69,9 @@ class RequesterProfile(models.Model):
     course_option = models.ForeignKey('Course', null=True, blank=True, on_delete=models.PROTECT, related_name='requesters')
     specialization = models.ForeignKey('Specialization', null=True, blank=True, on_delete=models.PROTECT, related_name='requesters')
     created_at = models.DateTimeField(auto_now_add=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_requester_profiles')
 
     class Meta:
         ordering = ['full_name']

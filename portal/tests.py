@@ -77,13 +77,13 @@ class RestPortalTests(TestCase):
         payload={'full_name':'New Staff','email':'new-rest@example.test','department':self.department.pk,'designation':'Assistant','password1':self.password,'password2':self.password,'is_superuser':True}
         r=self.call('auth/signup/staff/',payload);self.assertEqual(r.status_code,201,r.content)
         profile=StaffProfile.objects.get(email=payload['email']);self.assertFalse(profile.user.is_active);self.assertFalse(profile.user.is_superuser)
-        payload={'full_name':'New Student','roll_number':'ROLL02','email':'new-student-rest@example.test','course':self.course.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password}
+        payload={'full_name':'New Student','roll_number':'ROLL02','contact_number':'+91 9876543210','email':'new-student-rest@example.test','course':self.course.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password}
         r=self.call('auth/signup/requester/',payload);self.assertEqual(r.status_code,201,r.content);self.assertEqual(r.json()['user']['role'],'requester')
         self.assertEqual(self.client.get(BASE+'session/').json()['user']['roll'],'ROLL02')
 
     def test_requester_signup_rejects_wrong_course_branch_and_specialization(self):
         self.client.logout();other=Course.objects.create(name='M.Tech')
-        r=self.call('auth/signup/requester/',{'full_name':'Bad branch','roll_number':'ROLL03','email':'bad-rest@example.test','course':other.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password})
+        r=self.call('auth/signup/requester/',{'full_name':'Bad branch','roll_number':'ROLL03','contact_number':'+91 9876543210','email':'bad-rest@example.test','course':other.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password})
         self.assertEqual(r.status_code,400);self.assertFalse(get_user_model().objects.filter(email='bad-rest@example.test').exists())
 
     def test_department_inventory_permissions_search_totals_and_schema(self):
@@ -512,3 +512,269 @@ class RestPortalTests(TestCase):
         actions = set(AuditLog.objects.values_list('action', flat=True))
         for expected in ('specialization_soft_delete', 'branch_soft_delete', 'course_soft_delete', 'staff_soft_delete'):
             self.assertIn(expected, actions)
+
+    def test_superadmin_requester_crud_and_soft_delete(self):
+        from accounts.models import RequesterProfile
+        from inventory.models import AuditLog
+
+        # Non-superadmin cannot access requester admin endpoints
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(BASE + 'requesters/').status_code, 403)
+
+        self.client.force_login(self.admin)
+        # Create requester with invalid contact number -> 400
+        bad = self.call('requesters/', {
+            'token': str(uuid4()), 'full_name': 'Bad Phone', 'roll_number': 'R999',
+            'email': 'badphone@example.test', 'contact_number': 'abc',
+            'course': self.course.pk, 'branch': self.branch.pk, 'specialization': '',
+            'password1': self.password, 'password2': self.password,
+        })
+        self.assertEqual(bad.status_code, 400)
+
+        # Create requester -> 201
+        r = self.call('requesters/', {
+            'token': str(uuid4()), 'full_name': 'Alice Student', 'roll_number': '2026CS101',
+            'email': 'alice@example.test', 'contact_number': '+91 9876543210',
+            'course': self.course.pk, 'branch': self.branch.pk, 'specialization': self.specialization.pk,
+            'password1': self.password, 'password2': self.password,
+        })
+        self.assertEqual(r.status_code, 201, r.content)
+        rid = r.json()['id']
+        self.assertEqual(r.json()['contact_number'], '+91 9876543210')
+
+        # List & search
+        listing = self.client.get(BASE + 'requesters/?q=2026CS101').json()
+        self.assertEqual(listing['count'], 1)
+        self.assertEqual(listing['results'][0]['id'], rid)
+
+        # Edit requester & confirm synced User and Recipient
+        ed = self.call(f'requesters/{rid}/', {
+            'token': str(uuid4()), 'full_name': 'Alice Updated', 'roll_number': '2026CS102',
+            'email': 'alice.updated@example.test', 'contact_number': '+91 9123456789',
+            'course': self.course.pk, 'branch': self.branch.pk, 'specialization': '',
+        }, 'patch')
+        self.assertEqual(ed.status_code, 200, ed.content)
+        prof = RequesterProfile.objects.select_related('user', 'recipient').get(pk=rid)
+        self.assertEqual(prof.full_name, 'Alice Updated')
+        self.assertEqual(prof.contact_number, '+91 9123456789')
+        self.assertEqual(prof.user.email, 'alice.updated@example.test')
+        self.assertEqual(prof.recipient.identifier, '2026CS102')
+
+        # Deactivate & reactivate
+        deact = self.call(f'requesters/{rid}/deactivate/', {'token': str(uuid4())})
+        self.assertEqual(deact.status_code, 200, deact.content)
+        prof.user.refresh_from_db()
+        self.assertFalse(prof.user.is_active)
+        act = self.call(f'requesters/{rid}/activate/', {'token': str(uuid4())})
+        self.assertEqual(act.status_code, 200, act.content)
+        prof.user.refresh_from_db()
+        self.assertTrue(prof.user.is_active)
+
+        # Soft delete (is_deleted=True, hidden from list, user inactive, audit logged)
+        dl = self.call(f'requesters/{rid}/delete/', {'token': str(uuid4()), 'notes': 'Graduated'})
+        self.assertEqual(dl.status_code, 200, dl.content)
+        prof.refresh_from_db()
+        self.assertTrue(prof.is_deleted)
+        self.assertIsNotNone(prof.deleted_at)
+        self.assertEqual(prof.deleted_by_id, self.admin.pk)
+        prof.user.refresh_from_db()
+        self.assertFalse(prof.user.is_active)
+        self.assertEqual(self.client.get(BASE + 'requesters/?q=2026CS102').json()['count'], 0)
+        self.assertTrue(AuditLog.objects.filter(action='requester_soft_delete', target_id=str(rid)).exists())
+
+    def test_automated_emails_skipped_when_unconfigured_and_sent_when_configured(self):
+        from datetime import date, timedelta
+        from django.core import mail
+        from django.core.management import call_command
+        from django.test import override_settings
+        from inventory import quantity as stock
+        from inventory.models import EmailLog
+
+        # 1. With SMTP blank, email logging records 'skipped' and never breaks transactions
+        with override_settings(
+            EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+            EMAIL_HOST='',
+            DEFAULT_FROM_EMAIL='',
+        ):
+            with self.captureOnCommitCallbacks(execute=True):
+                req_p = submit_requester_signup(
+                    'Email Skip', 'ESKIP1', self.branch, 'eskip@example.test',
+                    self.course, self.password, contact_number='+91 9000000001',
+                )
+            log = EmailLog.objects.get(event_type=EmailLog.EventType.ACCOUNT_CREATED, requester=req_p)
+            self.assertEqual(log.status, EmailLog.Status.SKIPPED)
+
+        # 2. With locmem backend, all lifecycle & reminder emails send cleanly
+        due = date(2026, 12, 30)
+        with override_settings(
+            EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+            DEFAULT_FROM_EMAIL='lab-inventory@iitbhilai.test',
+        ):
+            mail.outbox.clear()
+            with self.captureOnCommitCallbacks(execute=True):
+                req_p2 = submit_requester_signup(
+                    'Email Live', 'ELIVE1', self.branch, 'elive@example.test',
+                    self.course, self.password, contact_number='+91 9000000002',
+                )
+            self.assertEqual(len(mail.outbox), 1)
+            self.assertIn('account', mail.outbox[0].subject.lower())
+
+            with self.captureOnCommitCallbacks(execute=True):
+                comp = stock.receive(self.staff, uuid4(), 'Oscilloscope Probe', 5, self.department)
+                res = stock.issue(self.staff, uuid4(), {comp.pk: 2}, 'ELIVE1', due_date=due, remarks='Lab 2')
+            borrowing = res[comp.pk][0]
+            # Expect item_issued + due_date_notice
+            self.assertEqual(len(mail.outbox), 3)
+            self.assertTrue(EmailLog.objects.filter(event_type=EmailLog.EventType.ITEM_ISSUED, borrowing=borrowing, status='sent').exists())
+            self.assertTrue(EmailLog.objects.filter(event_type=EmailLog.EventType.DUE_DATE_NOTICE, borrowing=borrowing, status='sent').exists())
+
+            # 5 days remaining reminder (idempotent on repeat run)
+            call_command('send_due_reminders', date=(due - timedelta(days=5)).isoformat())
+            call_command('send_due_reminders', date=(due - timedelta(days=5)).isoformat())
+            self.assertEqual(EmailLog.objects.filter(event_type=EmailLog.EventType.DUE_REMINDER_5D, borrowing=borrowing, status='sent').count(), 1)
+            self.assertEqual(len(mail.outbox), 4)
+
+            # Due today reminder (idempotent on repeat run)
+            call_command('send_due_reminders', date=due.isoformat())
+            call_command('send_due_reminders', date=due.isoformat())
+            self.assertEqual(EmailLog.objects.filter(event_type=EmailLog.EventType.DUE_REMINDER_TODAY, borrowing=borrowing, status='sent').count(), 1)
+            self.assertEqual(len(mail.outbox), 5)
+
+            # Return successful email
+            with self.captureOnCommitCallbacks(execute=True):
+                stock.accept_return(self.staff, uuid4(), borrowing.pk, 2, 0, True, 'All good')
+            self.assertTrue(EmailLog.objects.filter(event_type=EmailLog.EventType.RETURN_SUCCESS, borrowing=borrowing, status='sent').exists())
+            self.assertEqual(len(mail.outbox), 6)
+
+    def test_issue_requester_dropdown_and_reports_analytics(self):
+        import io, zipfile
+        from datetime import date, timedelta
+        from django.contrib.auth.models import Group
+        from accounts.models import RequesterProfile
+        from inventory import quantity as stock
+        from inventory.models import Department
+
+        # Migration created the Reports/Analytics group
+        self.assertTrue(Group.objects.filter(name='Reports/Analytics').exists())
+
+        # Issue schema includes formatted requester dropdown options
+        self.client.force_login(self.staff)
+        sc = self.client.get(BASE + 'schemas/issue/').json()
+        self.assertIn('requesters', sc)
+        req_obj = RequesterProfile.objects.get(user=self.requester)
+        match = next(x for x in sc['requesters'] if x['id'] == req_obj.pk)
+        self.assertEqual(match['label'], f'{req_obj.roll_number}-{req_obj.full_name}-{req_obj.course}')
+
+        # Staff can fetch read-only requester profile lookup; requester cannot
+        self.assertEqual(self.client.get(BASE + f'requester-lookup/{req_obj.pk}/').status_code, 200)
+        self.client.force_login(self.requester)
+        self.assertEqual(self.client.get(BASE + f'requester-lookup/{req_obj.pk}/').status_code, 403)
+
+        # Create component & issue in self.department and another department
+        other_dept = Department.objects.create(name='Physics Lab', code='PHY')
+        c1 = stock.receive(self.admin, uuid4(), 'Multimeter', 5, self.department)
+        c2 = stock.receive(self.admin, uuid4(), 'Laser Diode', 5, other_dept)
+        due = date.today() + timedelta(days=3)
+        stock.issue(self.admin, uuid4(), {c1.pk: 2}, req_obj.roll_number, due_date=due, remarks='Exp 1')
+        stock.issue(self.admin, uuid4(), {c2.pk: 1}, req_obj.roll_number, due_date=due, remarks='Exp 2')
+
+        # Regular staff without Reports/Analytics group is denied
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(BASE + 'reports/').status_code, 403)
+        self.assertEqual(self.client.get(BASE + 'reports/export/?export_format=csv').status_code, 403)
+
+        # Superadmin grants Reports/Analytics group via API
+        self.client.force_login(self.admin)
+        staff_prof = StaffProfile.objects.get(user=self.staff)
+        gr = self.call(f'staff/{staff_prof.pk}/reports/', {'token': str(uuid4()), 'enabled': True})
+        self.assertEqual(gr.status_code, 200, gr.content)
+
+        # Staff with group sees ONLY their own department
+        self.client.force_login(self.staff)
+        self.assertTrue(self.client.get(BASE + 'session/').json()['user']['can_reports'])
+        rep_staff = self.client.get(BASE + f'reports/?department={other_dept.pk}')
+        self.assertEqual(rep_staff.status_code, 200)
+        self.assertEqual(rep_staff.json()['count'], 1)
+        self.assertEqual(rep_staff.json()['results'][0]['component_name'], 'Multimeter')
+        self.assertEqual(rep_staff.json()['results'][0]['status'], 'due_soon')
+
+        # Superadmin sees ALL departments and can filter by department
+        self.client.force_login(self.admin)
+        rep_all = self.client.get(BASE + 'reports/').json()
+        self.assertEqual(rep_all['count'], 2)
+        rep_phy = self.client.get(BASE + f'reports/?department={other_dept.pk}').json()
+        self.assertEqual(rep_phy['count'], 1)
+        self.assertEqual(rep_phy['results'][0]['component_name'], 'Laser Diode')
+
+        # Export CSV
+        csv_resp = self.client.get(BASE + 'reports/export/?export_format=csv')
+        self.assertEqual(csv_resp.status_code, 200)
+        self.assertIn('text/csv', csv_resp['Content-Type'])
+        csv_text = csv_resp.content.decode('utf-8-sig')
+        self.assertIn('Multimeter', csv_text)
+        self.assertIn('Laser Diode', csv_text)
+
+        # Export Excel (.xlsx)
+        xlsx_resp = self.client.get(BASE + 'reports/export/?export_format=xlsx')
+        self.assertEqual(xlsx_resp.status_code, 200)
+        self.assertIn('spreadsheetml.sheet', xlsx_resp['Content-Type'])
+        with zipfile.ZipFile(io.BytesIO(xlsx_resp.content)) as zf:
+            names = zf.namelist()
+            self.assertIn('xl/worksheets/sheet1.xml', names)
+            self.assertIn('xl/styles.xml', names)
+            sheet_xml = zf.read('xl/worksheets/sheet1.xml').decode('utf-8')
+            self.assertIn('Multimeter', sheet_xml)
+            self.assertIn('Laser Diode', sheet_xml)
+
+        # Superadmin revokes Reports/Analytics group
+        rv = self.call(f'staff/{staff_prof.pk}/reports/', {'token': str(uuid4()), 'enabled': False})
+        self.assertEqual(rv.status_code, 200, rv.content)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.get(BASE + 'reports/').status_code, 403)
+
+    def test_all_models_have_and_enforce_soft_delete(self):
+        from django.apps import apps
+        from django.contrib import admin
+        from django.test import RequestFactory
+        from inventory.admin_mixins import SoftDeleteAdminMixin
+        from inventory.models import Category, Recipient
+
+        all_models = [
+            m
+            for app in ('accounts', 'inventory', 'requisitions', 'scanner')
+            for m in apps.get_app_config(app).get_models()
+        ]
+        self.assertGreaterEqual(len(all_models), 27)
+        for m in all_models:
+            field_names = {f.name for f in m._meta.fields}
+            self.assertTrue(
+                {'is_deleted', 'deleted_at', 'deleted_by'}.issubset(field_names),
+                f'{m._meta.app_label}.{m.__name__} missing soft delete fields',
+            )
+            self.assertIn(m, admin.site._registry, f'{m.__name__} not registered in admin')
+            self.assertIsInstance(
+                admin.site._registry[m], SoftDeleteAdminMixin,
+                f'{m.__name__} admin missing SoftDeleteAdminMixin',
+            )
+
+        # Admin delete_model soft-deletes instead of hard-deleting
+        cat = Category.objects.create(name='Test Cat SD', code='TCSD')
+        req = RequestFactory().post('/admin/inventory/category/')
+        req.user = self.admin
+        admin.site._registry[Category].delete_model(req, cat)
+        cat.refresh_from_db()
+        self.assertTrue(cat.is_deleted)
+        self.assertIsNotNone(cat.deleted_at)
+        self.assertEqual(cat.deleted_by_id, self.admin.pk)
+
+        # API soft delete for category and recipient hides them from active lists
+        self.client.force_login(self.admin)
+        cat2 = Category.objects.create(name='API Cat SD', code='ACSD')
+        rec = Recipient.objects.create(identifier='SDREC01', full_name='SD Rec', email='sdrec@example.test', department=self.department)
+        self.assertEqual(self.call(f'catalog/category/{cat2.pk}/', {'token': str(uuid4())}, 'delete').status_code, 200)
+        self.assertEqual(self.call(f'catalog/recipient/{rec.pk}/', {'token': str(uuid4())}, 'delete').status_code, 200)
+        cat2.refresh_from_db(); rec.refresh_from_db()
+        self.assertTrue(cat2.is_deleted); self.assertTrue(rec.is_deleted)
+        ov = self.client.get(BASE + 'catalog-overview/').json()
+        self.assertFalse(any(x['id'] == cat2.pk for x in ov['categories']))
+        self.assertFalse(any(x['id'] == rec.pk for x in ov['recipients']['results']))

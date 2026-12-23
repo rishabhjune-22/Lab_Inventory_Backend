@@ -25,6 +25,7 @@ def components_for(user):
     active_components = Component.objects.filter(
         Q(department__isnull=True) | Q(department__is_active=True, department__is_deleted=False),
         Q(item_type__isnull=True) | Q(item_type__is_active=True, item_type__is_deleted=False),
+        is_deleted=False,
     )
     return scoped(user, active_components)
 

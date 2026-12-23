@@ -68,6 +68,9 @@ class StaffAuthenticationForm(AuthenticationForm):
                     )
                 if profile and profile.status == StaffProfile.Status.APPROVED and not user.is_active and user.check_password(password):
                     return ValidationError('Your staff account has been deactivated. Please contact the superadmin.', code='staff_deactivated')
+                requester = getattr(user, 'requester_profile', None)
+                if requester and not user.is_active and user.check_password(password):
+                    return ValidationError('Your requester account has been deactivated. Please contact the superadmin.', code='requester_deactivated')
         return super().get_invalid_login_error()
 
     def confirm_login_allowed(self, user):
@@ -88,11 +91,26 @@ class StaffAccountActionForm(ActionForm):
     notes = forms.CharField(max_length=500, required=False)
 
 
+def validate_contact_number(value):
+    import re
+    raw = (value or '').strip()
+    compact = re.sub(r'[\s\-().]', '', raw)
+    if not re.fullmatch(r'\+?\d{7,15}', compact):
+        raise ValidationError('Enter a valid contact number (7–15 digits, optional leading +).')
+    return raw
+
+
 class RequesterSignupForm(StaffSignupForm):
     # Reuse email and password validation; requesters do not need staff approval.
     department = None
     designation = None
     roll_number = forms.CharField(label='Roll number', max_length=50)
+    contact_number = forms.CharField(
+        label='Contact number',
+        max_length=20,
+        widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'tel', 'placeholder': '+91 9876543210'}),
+        help_text='Include country code if outside India (e.g. +91 9876543210).',
+    )
     branch = forms.ModelChoiceField(
         queryset=AcademicBranch.objects.filter(active=True, is_deleted=False), label='Branch / discipline', empty_label='Select branch / discipline',
         help_text='Select your course first, then choose one of its branches.',
@@ -103,7 +121,7 @@ class RequesterSignupForm(StaffSignupForm):
         required=False, empty_label='No specialization / not applicable',
         help_text='Optional. Options follow your selected course and branch.',
     )
-    field_order = ['full_name', 'roll_number', 'email', 'course', 'branch', 'specialization', 'password1', 'password2']
+    field_order = ['full_name', 'roll_number', 'email', 'contact_number', 'course', 'branch', 'specialization', 'password1', 'password2']
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -124,6 +142,9 @@ class RequesterSignupForm(StaffSignupForm):
     @staticmethod
     def valid_id(value):
         return str(value).isascii() and str(value).isdigit() and len(str(value)) <= 12
+
+    def clean_contact_number(self):
+        return validate_contact_number(self.cleaned_data['contact_number'])
 
     def clean_roll_number(self):
         from inventory.validators import validate_recipient_id
@@ -188,3 +209,119 @@ class AcademicBranchForm(ActionModelForm):
         if self.instance.pk and self.instance.department_id:
             dept_filter |= Q(pk=self.instance.department_id)
         self.fields['department'].queryset = Department.objects.filter(dept_filter)
+
+
+class RequesterAdminCreateForm(ActionForm, RequesterSignupForm):
+    field_order = ['full_name', 'roll_number', 'email', 'contact_number', 'course', 'branch', 'specialization', 'password1', 'password2']
+
+
+class RequesterAdminEditForm(ActionForm):
+    full_name = forms.CharField(label='Full name', max_length=150)
+    roll_number = forms.CharField(label='Roll number', max_length=50)
+    email = forms.EmailField(max_length=150)
+    contact_number = forms.CharField(
+        label='Contact number',
+        max_length=20,
+        required=False,
+        widget=forms.TextInput(attrs={'type': 'tel', 'autocomplete': 'tel', 'placeholder': '+91 9876543210'}),
+    )
+    course = forms.ModelChoiceField(queryset=Course.objects.filter(active=True, is_deleted=False), empty_label='Select course')
+    branch = forms.ModelChoiceField(
+        queryset=AcademicBranch.objects.filter(active=True, is_deleted=False),
+        label='Branch / discipline',
+        empty_label='Select branch / discipline',
+    )
+    specialization = forms.ModelChoiceField(
+        queryset=Specialization.objects.filter(active=True, is_deleted=False).select_related('course'),
+        required=False,
+        empty_label='No specialization / not applicable',
+    )
+    field_order = ['full_name', 'roll_number', 'email', 'contact_number', 'course', 'branch', 'specialization']
+
+    def __init__(self, *args, profile=None, **kwargs):
+        self.profile = profile
+        if profile is not None and 'initial' not in kwargs:
+            kwargs['initial'] = {
+                'full_name': profile.full_name,
+                'roll_number': profile.roll_number,
+                'email': profile.email,
+                'contact_number': profile.contact_number,
+                'course': profile.course_option_id,
+                'branch': profile.branch_option_id,
+                'specialization': profile.specialization_id,
+            }
+        super().__init__(*args, **kwargs)
+        course_q = Q(active=True, is_deleted=False)
+        branch_q = Q(active=True, is_deleted=False)
+        spec_q = Q(active=True, is_deleted=False, course__active=True, course__is_deleted=False)
+        if profile is not None:
+            if profile.course_option_id:
+                course_q |= Q(pk=profile.course_option_id)
+            if profile.branch_option_id:
+                branch_q |= Q(pk=profile.branch_option_id)
+            if profile.specialization_id:
+                spec_q |= Q(pk=profile.specialization_id)
+        self.fields['course'].queryset = Course.objects.filter(course_q).distinct()
+        if self.is_bound:
+            cid = self.data.get('course', '')
+            bid = self.data.get('branch', '')
+            if RequesterSignupForm.valid_id(cid):
+                bq = Q(active=True, is_deleted=False, courses__pk=cid, courses__active=True, courses__is_deleted=False)
+                if profile is not None and profile.branch_option_id:
+                    bq |= Q(pk=profile.branch_option_id, courses__pk=cid)
+                self.fields['branch'].queryset = AcademicBranch.objects.filter(bq).distinct()
+                if RequesterSignupForm.valid_id(bid):
+                    sq = Q(active=True, is_deleted=False, course_id=cid, academic_branch_id=bid)
+                    if profile is not None and profile.specialization_id:
+                        sq |= Q(pk=profile.specialization_id, course_id=cid, academic_branch_id=bid)
+                    self.fields['specialization'].queryset = Specialization.objects.filter(sq).select_related('course').distinct()
+                else:
+                    self.fields['specialization'].queryset = Specialization.objects.none()
+            else:
+                self.fields['branch'].queryset = AcademicBranch.objects.none()
+                self.fields['specialization'].queryset = Specialization.objects.none()
+        else:
+            self.fields['branch'].queryset = AcademicBranch.objects.filter(branch_q).distinct()
+            self.fields['specialization'].queryset = Specialization.objects.filter(spec_q).select_related('course').distinct()
+
+    def clean_email(self):
+        from .models import RequesterProfile
+        email = self.cleaned_data['email'].strip().lower()
+        User = get_user_model()
+        users = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email))
+        profs = RequesterProfile.objects.filter(email__iexact=email)
+        if self.profile is not None:
+            users = users.exclude(pk=self.profile.user_id)
+            profs = profs.exclude(pk=self.profile.pk)
+        if users.exists() or profs.exists():
+            raise ValidationError('An account already exists for this email.')
+        return email
+
+    def clean_roll_number(self):
+        from inventory.validators import validate_recipient_id
+        from .models import RequesterProfile
+        roll = validate_recipient_id(self.cleaned_data['roll_number'])
+        profs = RequesterProfile.objects.filter(roll_number__iexact=roll)
+        if self.profile is not None:
+            profs = profs.exclude(pk=self.profile.pk)
+        if profs.exists():
+            raise ValidationError('An account already exists for this roll number.')
+        return roll
+
+    def clean_contact_number(self):
+        raw = (self.cleaned_data.get('contact_number') or '').strip()
+        if not raw:
+            return ''
+        return validate_contact_number(raw)
+
+    def clean(self):
+        from inventory.models import Recipient
+        data = super().clean()
+        roll, email = data.get('roll_number'), data.get('email')
+        if roll and email:
+            existing = Recipient.objects.filter(Q(identifier__iexact=roll) | Q(email__iexact=email))
+            if self.profile is not None:
+                existing = existing.exclude(pk=self.profile.recipient_id)
+            if existing.exists():
+                self.add_error(None, 'This roll number or email is already registered with another recipient record.')
+        return data
