@@ -30,7 +30,7 @@ class RestPortalTests(TestCase):
         self.course=Course.objects.create(name='B.Tech')
         self.course.branches.add(self.branch)
         self.specialization=Specialization.objects.create(name='AI',course=self.course,academic_branch=self.branch)
-        self.requester=submit_requester_signup('Test Student','ROLL01',self.branch,'student-rest@example.test',self.course,self.password,self.specialization).user
+        self.requester=submit_requester_signup('Test Student','ROLL01',self.branch,'student-rest@iitbhilai.ac.in',self.course,self.password,self.specialization).user
         self.client=APIClient();self.client.force_login(self.staff)
     def call(self,path,data=None,method='post'):
         return getattr(self.client,method)(BASE+path,data or {},format='json')
@@ -65,7 +65,7 @@ class RestPortalTests(TestCase):
         self.assertIsNone(c.get(BASE+'session/').json()['user'])
 
     def test_pending_rejected_and_inactive_login_messages(self):
-        p=submit_signup('Pending','pending-rest@example.test',self.department,'Assistant',self.password)
+        p=submit_signup('Pending','pending-rest@iitbhilai.ac.in',self.department,'Assistant',self.password)
         self.client.logout()
         r=self.call('auth/login/',{'username':p.email,'password':self.password});self.assertEqual(r.status_code,400);self.assertIn('not approved yet',str(r.json()))
         wrong=self.call('auth/login/',{'username':p.email,'password':'wrong'});self.assertNotIn('not approved yet',str(wrong.json()))
@@ -74,17 +74,17 @@ class RestPortalTests(TestCase):
 
     def test_staff_signup_and_synchronized_requester_signup(self):
         self.client.logout()
-        payload={'full_name':'New Staff','email':'new-rest@example.test','department':self.department.pk,'designation':'Assistant','password1':self.password,'password2':self.password,'is_superuser':True}
+        payload={'full_name':'New Staff','email':'new-rest@iitbhilai.ac.in','department':self.department.pk,'designation':'Assistant','password1':self.password,'password2':self.password,'is_superuser':True}
         r=self.call('auth/signup/staff/',payload);self.assertEqual(r.status_code,201,r.content)
         profile=StaffProfile.objects.get(email=payload['email']);self.assertFalse(profile.user.is_active);self.assertFalse(profile.user.is_superuser)
-        payload={'full_name':'New Student','roll_number':'ROLL02','contact_number':'+91 9876543210','email':'new-student-rest@example.test','course':self.course.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password}
+        payload={'full_name':'New Student','roll_number':'ROLL02','contact_number':'+91 9876543210','email':'new-student-rest@iitbhilai.ac.in','course':self.course.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password}
         r=self.call('auth/signup/requester/',payload);self.assertEqual(r.status_code,201,r.content);self.assertEqual(r.json()['user']['role'],'requester')
         self.assertEqual(self.client.get(BASE+'session/').json()['user']['roll'],'ROLL02')
 
     def test_requester_signup_rejects_wrong_course_branch_and_specialization(self):
         self.client.logout();other=Course.objects.create(name='M.Tech')
-        r=self.call('auth/signup/requester/',{'full_name':'Bad branch','roll_number':'ROLL03','contact_number':'+91 9876543210','email':'bad-rest@example.test','course':other.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password})
-        self.assertEqual(r.status_code,400);self.assertFalse(get_user_model().objects.filter(email='bad-rest@example.test').exists())
+        r=self.call('auth/signup/requester/',{'full_name':'Bad branch','roll_number':'ROLL03','contact_number':'+91 9876543210','email':'bad-rest@iitbhilai.ac.in','course':other.pk,'branch':self.branch.pk,'specialization':self.specialization.pk,'password1':self.password,'password2':self.password})
+        self.assertEqual(r.status_code,400);self.assertFalse(get_user_model().objects.filter(email='bad-rest@iitbhilai.ac.in').exists())
 
     def test_department_inventory_permissions_search_totals_and_schema(self):
         r=self.client.get(BASE+'inventory/');ids=[x['id'] for x in r.json()['results']];self.assertNotIn(self.foreign.pk,ids);self.assertEqual(r.json()['totals']['available'],103)
@@ -150,7 +150,7 @@ class RestPortalTests(TestCase):
         self.assertEqual(self.call(f'cart/{line}/',self.token(quantity=101),'patch').status_code,400)
         self.assertEqual(self.call(f'cart/{line}/',self.token(quantity=2),'patch').status_code,200)
         self.assertEqual(self.call('cart/checkout/',{'revision':old}).status_code,400)
-        another=submit_requester_signup('Other','ROLL04',self.branch,'another-rest@example.test',self.course,self.password).user
+        another=submit_requester_signup('Other','ROLL04',self.branch,'another-rest@iitbhilai.ac.in',self.course,self.password).user
         self.login_as(another);self.assertEqual(self.call(f'cart/{line}/',self.token(quantity=2),'patch').status_code,404)
         self.assertEqual(self.call(f'cart/{line}/',self.token(),'delete').status_code,404)
 
@@ -185,11 +185,11 @@ class RestPortalTests(TestCase):
         self.assertEqual(self.client.get(BASE+f'catalog/course/{row["id"]}/').json()['fields']['name'],'M.Tech renamed')
         self.assertEqual(self.call('catalog/component/',self.token(name='ESP32',stock_type='reusable',department=self.department.pk,unit='pcs',minimum_stock_level=1)).status_code,201)
         self.login_as(self.staff)
-        r=self.call('catalog/recipient/',self.token(identifier='EMP01',full_name='Employee',email='emp-rest@example.test',department=self.department.pk));self.assertEqual(r.status_code,201,r.content)
+        r=self.call('catalog/recipient/',self.token(identifier='EMP01',full_name='Employee',email='emp-rest@iitbhilai.ac.in',department=self.department.pk));self.assertEqual(r.status_code,201,r.content)
         self.assertEqual(self.call('catalog/category/',self.token(name='Boards',code='BOARD')).status_code,201)
 
     def test_staff_management_audit_reapproval_and_session_revocation(self):
-        self.login_as(self.admin);p=submit_signup('New','new-access-rest@example.test',self.department,'Assistant',self.password)
+        self.login_as(self.admin);p=submit_signup('New','new-access-rest@iitbhilai.ac.in',self.department,'Assistant',self.password)
         self.assertEqual(self.call(f'staff/{p.pk}/review/',{'decision':'reject','notes':'Initial rejection'}).status_code,200)
         self.assertEqual(self.call(f'staff/{p.pk}/reapprove/',self.token(notes='Reviewed again')).status_code,200)
         self.assertEqual(self.call(f'staff/{p.pk}/deactivate/',self.token()).status_code,200)
@@ -525,7 +525,7 @@ class RestPortalTests(TestCase):
         # Create requester with invalid contact number -> 400
         bad = self.call('requesters/', {
             'token': str(uuid4()), 'full_name': 'Bad Phone', 'roll_number': 'R999',
-            'email': 'badphone@example.test', 'contact_number': 'abc',
+            'email': 'badphone@iitbhilai.ac.in', 'contact_number': 'abc',
             'course': self.course.pk, 'branch': self.branch.pk, 'specialization': '',
             'password1': self.password, 'password2': self.password,
         })
@@ -534,7 +534,7 @@ class RestPortalTests(TestCase):
         # Create requester -> 201
         r = self.call('requesters/', {
             'token': str(uuid4()), 'full_name': 'Alice Student', 'roll_number': '2026CS101',
-            'email': 'alice@example.test', 'contact_number': '+91 9876543210',
+            'email': 'alice@iitbhilai.ac.in', 'contact_number': '+91 9876543210',
             'course': self.course.pk, 'branch': self.branch.pk, 'specialization': self.specialization.pk,
             'password1': self.password, 'password2': self.password,
         })
@@ -550,14 +550,14 @@ class RestPortalTests(TestCase):
         # Edit requester & confirm synced User and Recipient
         ed = self.call(f'requesters/{rid}/', {
             'token': str(uuid4()), 'full_name': 'Alice Updated', 'roll_number': '2026CS102',
-            'email': 'alice.updated@example.test', 'contact_number': '+91 9123456789',
+            'email': 'alice.updated@iitbhilai.ac.in', 'contact_number': '+91 9123456789',
             'course': self.course.pk, 'branch': self.branch.pk, 'specialization': '',
         }, 'patch')
         self.assertEqual(ed.status_code, 200, ed.content)
         prof = RequesterProfile.objects.select_related('user', 'recipient').get(pk=rid)
         self.assertEqual(prof.full_name, 'Alice Updated')
         self.assertEqual(prof.contact_number, '+91 9123456789')
-        self.assertEqual(prof.user.email, 'alice.updated@example.test')
+        self.assertEqual(prof.user.email, 'alice.updated@iitbhilai.ac.in')
         self.assertEqual(prof.recipient.identifier, '2026CS102')
 
         # Deactivate & reactivate
@@ -598,7 +598,7 @@ class RestPortalTests(TestCase):
         ):
             with self.captureOnCommitCallbacks(execute=True):
                 req_p = submit_requester_signup(
-                    'Email Skip', 'ESKIP1', self.branch, 'eskip@example.test',
+                    'Email Skip', 'ESKIP1', self.branch, 'eskip@iitbhilai.ac.in',
                     self.course, self.password, contact_number='+91 9000000001',
                 )
             log = EmailLog.objects.get(event_type=EmailLog.EventType.ACCOUNT_CREATED, requester=req_p)
@@ -613,7 +613,7 @@ class RestPortalTests(TestCase):
             mail.outbox.clear()
             with self.captureOnCommitCallbacks(execute=True):
                 req_p2 = submit_requester_signup(
-                    'Email Live', 'ELIVE1', self.branch, 'elive@example.test',
+                    'Email Live', 'ELIVE1', self.branch, 'elive@iitbhilai.ac.in',
                     self.course, self.password, contact_number='+91 9000000002',
                 )
             self.assertEqual(len(mail.outbox), 1)
@@ -770,7 +770,7 @@ class RestPortalTests(TestCase):
         # API soft delete for category and recipient hides them from active lists
         self.client.force_login(self.admin)
         cat2 = Category.objects.create(name='API Cat SD', code='ACSD')
-        rec = Recipient.objects.create(identifier='SDREC01', full_name='SD Rec', email='sdrec@example.test', department=self.department)
+        rec = Recipient.objects.create(identifier='SDREC01', full_name='SD Rec', email='sdrec@iitbhilai.ac.in', department=self.department)
         self.assertEqual(self.call(f'catalog/category/{cat2.pk}/', {'token': str(uuid4())}, 'delete').status_code, 200)
         self.assertEqual(self.call(f'catalog/recipient/{rec.pk}/', {'token': str(uuid4())}, 'delete').status_code, 200)
         cat2.refresh_from_db(); rec.refresh_from_db()
@@ -778,3 +778,373 @@ class RestPortalTests(TestCase):
         ov = self.client.get(BASE + 'catalog-overview/').json()
         self.assertFalse(any(x['id'] == cat2.pk for x in ov['categories']))
         self.assertFalse(any(x['id'] == rec.pk for x in ov['recipients']['results']))
+
+    def test_item_type_multiple_images_upload_replace_delete(self):
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from inventory import quantity as stock
+        from inventory.models import AuditLog, ItemTypeImage
+
+        # Minimal valid 1x1 PNG & JPEG magic-byte payloads
+        png_bytes = bytes.fromhex(
+            '89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de'
+            '0000000c4944415408d763f8ffff3f0005fe02fea7d92e540000000049454e44ae426082'
+        )
+        jpg_bytes = b'\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9'
+        svg_bytes = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+
+        with tempfile.TemporaryDirectory() as tmpdir, override_settings(MEDIA_ROOT=tmpdir):
+            self.client.force_login(self.staff)
+            comp = stock.receive(self.staff, uuid4(), 'Arduino Uno R4', 5, self.department)
+            it_id = comp.item_type_id
+
+            # Reject fake SVG disguised as PNG
+            bad = self.client.post(
+                BASE + f'item-types/{it_id}/images/',
+                {'images': [SimpleUploadedFile('fake.png', svg_bytes, content_type='image/png')]},
+                format='multipart',
+            )
+            self.assertEqual(bad.status_code, 400)
+
+            # Staff uploads 2 images at once (with box, without box)
+            up = self.client.post(
+                BASE + f'item-types/{it_id}/images/',
+                {
+                    'images': [
+                        SimpleUploadedFile('with_box.png', png_bytes, content_type='image/png'),
+                        SimpleUploadedFile('without_box.jpg', jpg_bytes, content_type='image/jpeg'),
+                    ],
+                    'labels': ['With box', 'Without box'],
+                },
+                format='multipart',
+            )
+            self.assertEqual(up.status_code, 201, up.content)
+            imgs = up.json()['results']
+            self.assertEqual(len(imgs), 2)
+            self.assertEqual(imgs[0]['label'], 'With box')
+            self.assertEqual(imgs[1]['label'], 'Without box')
+            self.assertTrue(imgs[0]['url'].startswith('/media/item-types/'))
+
+            # Requester can READ images & sees primary_image on inventory, cannot UPLOAD/DELETE
+            self.client.force_login(self.requester)
+            inv = self.client.get(BASE + 'inventory/').json()['results']
+            row = next(x for x in inv if x['id'] == comp.pk)
+            self.assertEqual(row['primary_image'], imgs[0]['url'])
+            self.assertEqual(row['image_count'], 2)
+            self.assertEqual(self.client.get(BASE + f'item-types/{it_id}/images/').status_code, 200)
+            self.assertEqual(self.client.post(
+                BASE + f'item-types/{it_id}/images/',
+                {'image': SimpleUploadedFile('r.png', png_bytes, content_type='image/png')},
+                format='multipart',
+            ).status_code, 403)
+            self.assertEqual(self.client.delete(BASE + f'item-types/{it_id}/images/{imgs[0]["id"]}/', {}, format='json').status_code, 403)
+
+            # Media URL serves file with nosniff & sandbox CSP
+            mf = self.client.get(imgs[0]['url'])
+            self.assertEqual(mf.status_code, 200)
+            self.assertEqual(mf['X-Content-Type-Options'], 'nosniff')
+            self.assertIn('sandbox', mf['Content-Security-Policy'])
+
+            # Staff replaces image #1 with a new JPEG & updates label
+            self.client.force_login(self.staff)
+            rep = self.client.patch(
+                BASE + f'item-types/{it_id}/images/{imgs[0]["id"]}/',
+                {'image': SimpleUploadedFile('new.jpg', jpg_bytes, content_type='image/jpeg'), 'label': 'With sealed box'},
+                format='multipart',
+            )
+            self.assertEqual(rep.status_code, 200, rep.content)
+            self.assertEqual(rep.json()['label'], 'With sealed box')
+            self.assertNotEqual(rep.json()['url'], imgs[0]['url'])
+
+            # Staff soft-deletes image #2
+            dl = self.client.delete(BASE + f'item-types/{it_id}/images/{imgs[1]["id"]}/', {}, format='json')
+            self.assertEqual(dl.status_code, 200, dl.content)
+            img2 = ItemTypeImage.objects.get(pk=imgs[1]['id'])
+            self.assertTrue(img2.is_deleted)
+            self.assertIsNotNone(img2.deleted_at)
+            self.assertEqual(img2.deleted_by_id, self.staff.pk)
+            self.assertEqual(len(self.client.get(BASE + f'item-types/{it_id}/images/').json()['results']), 1)
+            self.assertTrue(AuditLog.objects.filter(action='item_type_image_upload').exists())
+            self.assertTrue(AuditLog.objects.filter(action='item_type_image_replace').exists())
+            self.assertTrue(AuditLog.objects.filter(action='item_type_image_soft_delete').exists())
+
+    def test_search_suggestions_min_3_chars_and_scoping(self):
+        from inventory import quantity as stock
+        self.client.force_login(self.staff)
+        stock.receive(self.staff, uuid4(), 'Ultrasonic Sensor', 4, self.department)
+
+        # Less than 3 chars -> empty
+        self.assertEqual(self.client.get(BASE + 'search-suggestions/?q=ul').json()['results'], [])
+        self.assertEqual(self.client.get(BASE + 'search-suggestions/?q=').json()['results'], [])
+
+        # 3+ chars -> returns matching item & item type
+        res = self.client.get(BASE + 'search-suggestions/?q=ult&scope=inventory').json()['results']
+        self.assertTrue(any(r['kind'] == 'item' and 'Ultrasonic' in r['label'] for r in res))
+
+        # Staff can search requesters in history/requests scope
+        req_res = self.client.get(BASE + 'search-suggestions/?q=ROLL01&scope=requests').json()['results']
+        self.assertTrue(any(r['kind'] == 'requester' and 'ROLL01' in r['label'] for r in req_res))
+
+        # Requester cannot see other requesters or staff in suggestions
+        self.client.force_login(self.requester)
+        r_res = self.client.get(BASE + 'search-suggestions/?q=ROLL01&scope=all').json()['results']
+        self.assertFalse(any(r['kind'] in ('requester', 'staff', 'audit') for r in r_res))
+        r_item = self.client.get(BASE + 'search-suggestions/?q=ult&scope=inventory').json()['results']
+        self.assertTrue(any(r['kind'] == 'item' and 'Ultrasonic' in r['label'] for r in r_item))
+
+    def test_sub_category_crud_cascade_reports_and_soft_delete(self):
+        from inventory import quantity as stock
+        from inventory.models import Category, SubCategory
+
+        self.client.force_login(self.staff)
+        c1 = Category.objects.create(name='Department Consumables', code='DCON')
+        c2 = Category.objects.create(name='Lab Equipment', code='LEQP')
+
+        # Create sub category via API
+        r = self.call('catalog/sub-category/', {
+            'token': str(uuid4()), 'category': c1.pk,
+            'name': 'Computer Peripherals', 'code': 'CPER',
+            'description': 'Keyboards, mice, cables',
+        })
+        self.assertEqual(r.status_code, 201, r.content)
+        sub_id = r.json()['id']
+
+        # Mismatched category / sub_category is rejected
+        bad_rcv = self.call('stock/receive/', {
+            'token': str(uuid4()), 'name': 'USB Mouse', 'quantity': 3,
+            'department': self.department.pk, 'category': c2.pk, 'sub_category': sub_id,
+            'stock_type': 'consumable', 'unit': 'pcs', 'condition': 'Good', 'location': 'Lab',
+        })
+        self.assertEqual(bad_rcv.status_code, 400)
+
+        # Receive stock with matching category + sub_category
+        ok_rcv = self.call('stock/receive/', {
+            'token': str(uuid4()), 'name': 'USB Mouse', 'quantity': 3,
+            'department': self.department.pk, 'category': c1.pk, 'sub_category': sub_id,
+            'stock_type': 'consumable', 'unit': 'pcs', 'condition': 'Good', 'location': 'Lab',
+        })
+        self.assertEqual(ok_rcv.status_code, 201, ok_rcv.content)
+        self.assertEqual(ok_rcv.json()['sub_category'], 'Computer Peripherals')
+
+        # Search suggestions find sub category after 3 chars
+        sug = self.client.get(BASE + 'search-suggestions/?q=periph&scope=inventory').json()['results']
+        self.assertTrue(any(x['kind'] == 'sub_category' and x['label'] == 'Computer Peripherals' for x in sug))
+
+        # Reports filter by sub_category and export includes it
+        self.client.force_login(self.admin)
+        stock.issue(self.admin, uuid4(), {ok_rcv.json()['id']: 1}, 'ROLL01', remarks='Mouse')
+        rep = self.client.get(BASE + f'reports/?sub_category={sub_id}').json()
+        self.assertEqual(rep['count'], 1)
+        self.assertEqual(rep['results'][0]['sub_category'], 'Computer Peripherals')
+        csv_text = self.client.get(BASE + 'reports/export/?export_format=csv').content.decode('utf-8-sig')
+        self.assertIn('Sub category', csv_text)
+        self.assertIn('Computer Peripherals', csv_text)
+
+        # Soft delete hides sub category from active lists
+        self.assertEqual(self.call(f'catalog/sub-category/{sub_id}/', {'token': str(uuid4())}, 'delete').status_code, 200)
+        self.assertTrue(SubCategory.objects.get(pk=sub_id).is_deleted)
+        ov = self.client.get(BASE + 'catalog-overview/').json()
+        self.assertFalse(any(x['id'] == sub_id for x in ov['sub_categories']))
+
+    def test_dual_authorization_flow(self):
+        from accounts.models import AcademicBranch, Course, RequesterProfile, StaffProfile
+        from inventory import quantity as stock
+
+        course = Course.objects.create(name='BTech Dual', active=True)
+        branch = AcademicBranch.objects.create(name='CSE Dual', department=self.department, active=True)
+        course.branches.add(branch)
+        comp = stock.receive(self.staff, uuid4(), 'Logic Analyzer', 5, self.department)
+
+        # 1. Single-role requester logs in directly without role prompt
+        self.client.logout()
+        r = self.call('auth/login/', {'username': self.requester.username, 'password': self.password})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertNotIn('requires_role_selection', r.json())
+        self.assertEqual(r.json()['user']['role'], 'requester')
+        self.assertFalse(r.json()['user']['dual_role'])
+
+        # 2. Single-role staff logs in directly without role prompt
+        self.client.logout()
+        r = self.call('auth/login/', {'username': self.staff.username, 'password': self.password})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertNotIn('requires_role_selection', r.json())
+        self.assertEqual(r.json()['user']['role'], 'staff')
+        self.assertFalse(r.json()['user']['dual_role'])
+
+        # 3. Non-superadmin cannot grant requester or staff access
+        self.assertEqual(self.call(f'users/{self.staff.pk}/grant-requester/', {
+            'token': str(uuid4()), 'roll_number': 'EMP900',
+            'course': course.pk, 'branch': branch.pk,
+        }).status_code, 403)
+        self.assertEqual(self.call(f'users/{self.requester.pk}/grant-staff/', {
+            'token': str(uuid4()), 'department': self.department.pk, 'designation': 'TA',
+        }).status_code, 403)
+
+        # 4. Superadmin grants requester access to staff user
+        self.client.force_login(self.admin)
+        gr = self.call(f'users/{self.staff.pk}/grant-requester/', {
+            'token': str(uuid4()), 'roll_number': 'EMP900', 'contact_number': '9998887776',
+            'course': course.pk, 'branch': branch.pk,
+        })
+        self.assertEqual(gr.status_code, 201, gr.content)
+        self.assertTrue(RequesterProfile.objects.filter(user=self.staff, is_deleted=False).exists())
+
+        sl = self.client.get(BASE + 'staff/?status=approved').json()['results']
+        staff_row = next(x for x in sl if x['user_id'] == self.staff.pk)
+        self.assertTrue(staff_row['has_requester'])
+
+        # 5. Dual-role user logs in WITHOUT role -> requires_role_selection
+        self.client.logout()
+        lr = self.call('auth/login/', {'username': self.staff.username, 'password': self.password})
+        self.assertEqual(lr.status_code, 200, lr.content)
+        self.assertTrue(lr.json().get('requires_role_selection'))
+        self.assertEqual(set(lr.json()['available_roles']), {'staff', 'requester'})
+        self.assertIsNone(self.client.get(BASE + 'session/').json()['user'])
+
+        # Invalid role choice rejected
+        self.assertEqual(self.call('auth/select-role/', {'role': 'superadmin'}).status_code, 400)
+
+        # Select requester role -> logged in as requester
+        sr = self.call('auth/select-role/', {'role': 'requester'})
+        self.assertEqual(sr.status_code, 200, sr.content)
+        self.assertEqual(sr.json()['user']['role'], 'requester')
+        self.assertTrue(sr.json()['user']['dual_role'])
+        self.assertEqual(set(sr.json()['user']['available_roles']), {'staff', 'requester'})
+
+        # Requester-mode endpoints work even though is_staff=True
+        self.assertEqual(self.call('cart/', {'token': str(uuid4()), 'component': comp.pk, 'quantity': 1}).status_code, 201)
+        rev = self.client.get(BASE + 'cart/').json()['revision']
+        chk = self.call('cart/checkout/', {'token': str(uuid4()), 'revision': rev, 'notes': 'Dual role test'})
+        self.assertEqual(chk.status_code, 201, chk.content)
+        req_id = chk.json()['requests'][0]['id']
+        rq = self.client.get(BASE + 'requests/').json()
+        self.assertIn('pending_count', rq)
+        self.assertTrue(any(x['id'] == req_id for x in rq['results']))
+        sug = self.client.get(BASE + 'search-suggestions/?q=ROLL01&scope=all').json()['results']
+        self.assertFalse(any(x['kind'] in ('requester', 'staff', 'audit') for x in sug))
+        self.assertEqual(self.call(f'requests/{req_id}/cancel/', {'token': str(uuid4())}).status_code, 200)
+
+        # 6. Switch role to staff -> active_role becomes staff and staff suggestions work
+        sw = self.call('auth/switch-role/', {'role': 'staff'})
+        self.assertEqual(sw.status_code, 200, sw.content)
+        self.assertEqual(sw.json()['user']['role'], 'staff')
+        sug_staff = self.client.get(BASE + 'search-suggestions/?q=ROLL01&scope=requests').json()['results']
+        self.assertTrue(any(x['kind'] == 'requester' and 'ROLL01' in x['label'] for x in sug_staff))
+
+        # 7. Superadmin grants staff access to requester, then revokes staff (keeps requester active)
+        self.client.force_login(self.admin)
+        gs = self.call(f'users/{self.requester.pk}/grant-staff/', {
+            'token': str(uuid4()), 'department': self.department.pk, 'designation': 'Lab Assistant',
+        })
+        self.assertEqual(gs.status_code, 201, gs.content)
+        self.requester.refresh_from_db()
+        self.assertTrue(self.requester.is_staff)
+        rl = self.client.get(BASE + 'requesters/?status=active').json()['results']
+        req_row = next(x for x in rl if x['user_id'] == self.requester.pk)
+        self.assertTrue(req_row['has_staff'])
+
+        rv_staff = self.call(f'users/{self.requester.pk}/revoke-staff/', {'token': str(uuid4())})
+        self.assertEqual(rv_staff.status_code, 200, rv_staff.content)
+        self.requester.refresh_from_db()
+        self.assertFalse(self.requester.is_staff)
+        self.assertTrue(self.requester.is_active)
+        self.assertTrue(StaffProfile.objects.get(user=self.requester).is_deleted)
+
+        # 8. Superadmin revokes requester access from staff (keeps staff active)
+        rv_req = self.call(f'users/{self.staff.pk}/revoke-requester/', {'token': str(uuid4())})
+        self.assertEqual(rv_req.status_code, 200, rv_req.content)
+        self.staff.refresh_from_db()
+        self.assertTrue(self.staff.is_active)
+        self.assertTrue(self.staff.is_staff)
+        self.assertTrue(RequesterProfile.objects.get(user=self.staff).is_deleted)
+
+    def test_institute_email_validation_and_short_username_login(self):
+        from accounts.models import RequesterProfile
+        from inventory.models import Recipient
+
+        # 1. Superadmin with non-iitbhilai email can still sign in by username OR email
+        self.client.logout()
+        r = self.call('auth/login/', {'username': 'rest-admin', 'password': self.password})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.client.logout()
+        r = self.call('auth/login/', {'username': 'rest-admin@example.test', 'password': self.password})
+        self.assertEqual(r.status_code, 200, r.content)
+
+        # 2. Staff signup rejects non-iitbhilai domains & spoofed suffixes
+        self.client.logout()
+        for bad_email in ('user@gmail.com', 'user@fakeiitbhilai.ac.in', 'user@sub.iitbhilai.ac.in'):
+            rs = self.call('auth/signup/staff/', {
+                'full_name': 'Bad Domain', 'email': bad_email,
+                'department': self.department.pk, 'designation': 'TA',
+                'password1': self.password, 'password2': self.password,
+            })
+            self.assertEqual(rs.status_code, 400, (bad_email, rs.content))
+            self.assertIn('iitbhilai.ac.in', rs.content.decode())
+
+        # 3. Requester signup rejects non-iitbhilai domain
+        rr = self.call('auth/signup/requester/', {
+            'full_name': 'Bad Req', 'roll_number': 'BADREQ1', 'contact_number': '+91 9876543210',
+            'email': 'badreq@gmail.com', 'course': self.course.pk,
+            'branch': self.branch.pk, 'specialization': self.specialization.pk,
+            'password1': self.password, 'password2': self.password,
+        })
+        self.assertEqual(rr.status_code, 400, rr.content)
+        self.assertIn('iitbhilai.ac.in', rr.content.decode())
+
+        # 4. Recipient creation rejects non-iitbhilai domain
+        self.client.force_login(self.staff)
+        rec = self.call('catalog/recipient/', self.token(
+            identifier='BADEMP', full_name='Bad Emp', email='bademp@yahoo.com', department=self.department.pk,
+        ))
+        self.assertEqual(rec.status_code, 400, rec.content)
+        self.assertIn('iitbhilai.ac.in', rec.content.decode())
+
+        # 5. Admin requester create & edit reject non-iitbhilai domain
+        self.client.force_login(self.admin)
+        cr = self.call('requesters/', {
+            'token': str(uuid4()), 'full_name': 'Bad Admin Req', 'roll_number': 'BAR1',
+            'email': 'bar1@gmail.com', 'contact_number': '+91 9876543210',
+            'course': self.course.pk, 'branch': self.branch.pk,
+            'password1': self.password, 'password2': self.password,
+        })
+        self.assertEqual(cr.status_code, 400, cr.content)
+        prof = RequesterProfile.objects.get(user=self.requester)
+        ed = self.client.patch(BASE + f'requesters/{prof.pk}/', {
+            'token': str(uuid4()), 'full_name': prof.full_name, 'roll_number': prof.roll_number,
+            'email': 'changed@gmail.com', 'contact_number': '+91 9876543210',
+            'course': self.course.pk, 'branch': self.branch.pk,
+        }, format='json')
+        self.assertEqual(ed.status_code, 400, ed.content)
+
+        # 6. Assignment rejects non-iitbhilai domain for staff
+        asg = self.call(f'assignments/{self.staff.pk}/', {
+            'token': str(uuid4()), 'full_name': 'Staff', 'email': 'staff@gmail.com',
+            'department': self.department.pk, 'designation': 'TA',
+        })
+        self.assertEqual(asg.status_code, 400, asg.content)
+
+        # 7. Signup with abhigyats@iitbhilai.ac.in -> BOTH 'abhigyats' and 'abhigyats@iitbhilai.ac.in' log in!
+        self.client.logout()
+        ok = self.call('auth/signup/requester/', {
+            'full_name': 'Abhigyat S', 'roll_number': '2026AB01', 'contact_number': '+91 9876543211',
+            'email': 'abhigyats@iitbhilai.ac.in', 'course': self.course.pk,
+            'branch': self.branch.pk, 'specialization': self.specialization.pk,
+            'password1': self.password, 'password2': self.password,
+        })
+        self.assertEqual(ok.status_code, 201, ok.content)
+
+        for ident in ('abhigyats', 'ABHIGYATS', 'abhigyats@iitbhilai.ac.in', 'ABHIGYATS@IITBHILAI.AC.IN'):
+            self.client.logout()
+            lg = self.call('auth/login/', {'username': ident, 'password': self.password})
+            self.assertEqual(lg.status_code, 200, (ident, lg.content))
+            self.assertEqual(lg.json()['user']['email'], 'abhigyats@iitbhilai.ac.in')
+
+        # 8. Separate user with plain username='legacyuser' and email='legacyuser@iitbhilai.ac.in' works both ways too
+        get_user_model().objects.create_user(
+            username='legacyuser', email='legacyuser@iitbhilai.ac.in', password=self.password, is_staff=True,
+        )
+        for ident in ('legacyuser', 'legacyuser@iitbhilai.ac.in'):
+            self.client.logout()
+            lg = self.call('auth/login/', {'username': ident, 'password': self.password})
+            self.assertEqual(lg.status_code, 200, (ident, lg.content))

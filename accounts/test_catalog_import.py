@@ -88,7 +88,7 @@ class OfficialAcademicCatalogTests(TestCase):
         self.assertContains(response, 'Data Science and Artificial Intelligence')
         self.assertRedirects(self.client.post(reverse('requester_signup'), {
             'full_name': 'Student', 'roll_number': 'ROLL01', 'contact_number': '+91 9876543210', 'branch': branch.pk,
-            'email': 'student@example.test', 'course': btech.pk, 'specialization': specialization.pk,
+            'email': 'student@iitbhilai.ac.in', 'course': btech.pk, 'specialization': specialization.pk,
             'password1': 'Student-pass-2026', 'password2': 'Student-pass-2026',
         }), reverse('requester_stock'))
         profile = RequesterProfile.objects.get()
@@ -98,7 +98,7 @@ class OfficialAcademicCatalogTests(TestCase):
         self.assertFalse(profile.user.is_staff)
 
     def test_existing_branch_snapshots_and_accounts_are_preserved_when_linked(self):
-        profile = submit_requester_signup('Student', 'ROLL01', 'CSE', 'student@example.test', 'mtech', 'Student-pass-2026')
+        profile = submit_requester_signup('Student', 'ROLL01', 'CSE', 'student@iitbhilai.ac.in', 'mtech', 'Student-pass-2026')
         password_hash = profile.user.password
         import_catalog(self.admin)
         profile.refresh_from_db()

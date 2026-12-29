@@ -15,8 +15,8 @@ from .services import create_request, handle_request, cancel_request, cancel_all
 class QuantityRequesterTests(TestCase):
     def setUp(self):
         self.staff = make_staff('request-quantity')
-        self.owner = submit_requester_signup('Student', 'QTY01', 'CSE', 'qty@example.test', 'B.Tech', 'Student-pass-2026')
-        self.other = submit_requester_signup('Other', 'QTY02', 'CSE', 'otherqty@example.test', 'B.Tech', 'Student-pass-2026')
+        self.owner = submit_requester_signup('Student', 'QTY01', 'CSE', 'qty@iitbhilai.ac.in', 'B.Tech', 'Student-pass-2026')
+        self.other = submit_requester_signup('Other', 'QTY02', 'CSE', 'otherqty@iitbhilai.ac.in', 'B.Tech', 'Student-pass-2026')
         self.led = receive(self.staff, uuid4(), 'Red LED', 100)
         self.keyboard = receive(self.staff, uuid4(), 'Keyboard', 12, unit='units')
         self.client.force_login(self.owner.user)

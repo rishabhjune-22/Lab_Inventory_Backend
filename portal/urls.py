@@ -1,7 +1,9 @@
 from django.urls import path
 from . import views as v
 urlpatterns = [
-    path('session/',v.SessionView.as_view()), path('auth/login/',v.LoginView.as_view()), path('auth/logout/',v.LogoutView.as_view()),
+    path('session/',v.SessionView.as_view()), path('auth/login/',v.LoginView.as_view()),
+    path('auth/select-role/',v.SelectRoleView.as_view()),path('auth/switch-role/',v.SwitchRoleView.as_view()),
+    path('users/<int:user_id>/<str:action>/',v.UserRoleAccessView.as_view()), path('auth/logout/',v.LogoutView.as_view()),
     path('auth/signup/<str:role>/',v.SignupView.as_view()), path('options/',v.OptionsView.as_view()),
     path('schemas/<str:kind>/',v.SchemaView.as_view()), path('schemas/<str:kind>/<int:pk>/',v.SchemaView.as_view()),
     path('inventory/',v.InventoryView.as_view()),path('inventory/<int:pk>/',v.InventoryView.as_view()),
@@ -20,6 +22,9 @@ urlpatterns = [
     path('requester-lookup/<int:pk>/',v.RequesterLookupView.as_view()),
     path('reports/',v.ReportsView.as_view()),
     path('reports/export/',v.ReportsExportView.as_view()),
+    path('item-types/<int:item_type_id>/images/',v.ItemTypeImagesView.as_view()),
+    path('item-types/<int:item_type_id>/images/<int:image_id>/',v.ItemTypeImageDetailView.as_view()),
+    path('search-suggestions/',v.SearchSuggestionsView.as_view()),
     path('web-scan/sessions/',v.WebScanSessionCreateView.as_view()),
     path('web-scan/sessions/<uuid:session_id>/',v.WebScanSessionDetailView.as_view()),
     path('web-scan/sessions/<uuid:session_id>/qr.svg',v.WebScanSessionQrView.as_view()),

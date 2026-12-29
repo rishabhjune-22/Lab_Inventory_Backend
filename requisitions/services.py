@@ -9,7 +9,7 @@ from .models import CancelledUnits, RequestCancellation, RequestLine, StockReque
 
 def requester_profile(user):
     profile = getattr(user, 'requester_profile', None)
-    if not user.is_authenticated or not user.is_active or user.is_staff or user.is_superuser or profile is None:
+    if not user.is_authenticated or not user.is_active or profile is None or profile.is_deleted:
         raise PermissionDenied('A requester account is required.')
     return profile
 

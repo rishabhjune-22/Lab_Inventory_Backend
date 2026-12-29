@@ -5,19 +5,21 @@ from django.core.exceptions import ValidationError
 from django.db.models import Q
 from inventory.models import Department
 from inventory.forms import ActionForm, ActionModelForm
+from inventory.validators import validate_institute_email
+from .backends import build_identifier_query
 from .models import AcademicBranch, Course, Specialization, StaffProfile
 
 
 class StaffSignupForm(forms.Form):
     full_name = forms.CharField(label='Full name', max_length=150, widget=forms.TextInput(attrs={'autocomplete': 'name', 'autofocus': True}))
-    email = forms.EmailField(max_length=150, widget=forms.EmailInput(attrs={'autocomplete': 'email'}))
+    email = forms.EmailField(max_length=150, widget=forms.EmailInput(attrs={'autocomplete': 'email'}), help_text='Must end with @iitbhilai.ac.in.')
     department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True, is_deleted=False), empty_label='Select department')
     designation = forms.CharField(max_length=120, help_text='For example: Junior Technical Assistant')
     password1 = forms.CharField(label='Password', strip=False, widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}), help_text=password_validation.password_validators_help_text_html())
     password2 = forms.CharField(label='Confirm password', strip=False, widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}))
 
     def clean_email(self):
-        email = self.cleaned_data['email'].lower()
+        email = validate_institute_email(self.cleaned_data['email'])
         User = get_user_model()
         if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists() or StaffProfile.objects.filter(email__iexact=email).exists():
             raise ValidationError('An account or application already exists for this email. Sign in or contact the superadmin.')
@@ -38,7 +40,7 @@ class StaffSignupForm(forms.Form):
 
 
 class StaffAuthenticationForm(AuthenticationForm):
-    username = forms.CharField(label='Email or username', max_length=254, widget=forms.TextInput(attrs={'autofocus': True, 'autocomplete': 'username'}))
+    username = forms.CharField(label='Username or email', max_length=254, widget=forms.TextInput(attrs={'autofocus': True, 'autocomplete': 'username'}), help_text='For example: abhigyats or abhigyats@iitbhilai.ac.in')
     error_messages = {
         'invalid_login': 'Unable to sign in. Check your email / username and password.',
         'inactive': 'This account is not active.',
@@ -51,7 +53,7 @@ class StaffAuthenticationForm(AuthenticationForm):
         password = self.cleaned_data.get('password')
         if identifier and password:
             matches = list(get_user_model().objects.filter(
-                Q(username__iexact=identifier) | Q(email__iexact=identifier),
+                build_identifier_query(identifier),
             ).select_related('staff_profile')[:2])
             if len(matches) == 1:
                 user = matches[0]
@@ -167,9 +169,17 @@ class RequesterSignupForm(StaffSignupForm):
 
 class StaffAssignmentForm(ActionForm):
     full_name = forms.CharField(max_length=150)
-    email = forms.EmailField(max_length=150)
+    email = forms.EmailField(max_length=150, help_text='Must end with @iitbhilai.ac.in.')
     department = forms.ModelChoiceField(queryset=Department.objects.filter(is_active=True, is_deleted=False))
     designation = forms.CharField(max_length=120)
+
+    def __init__(self, *args, target_user=None, **kwargs):
+        self.target_user = target_user
+        super().__init__(*args, **kwargs)
+
+    def clean_email(self):
+        allow_any = bool(self.target_user and self.target_user.is_superuser)
+        return validate_institute_email(self.cleaned_data['email'], allow_any=allow_any)
 
 
 class CourseForm(ActionModelForm):
@@ -218,7 +228,7 @@ class RequesterAdminCreateForm(ActionForm, RequesterSignupForm):
 class RequesterAdminEditForm(ActionForm):
     full_name = forms.CharField(label='Full name', max_length=150)
     roll_number = forms.CharField(label='Roll number', max_length=50)
-    email = forms.EmailField(max_length=150)
+    email = forms.EmailField(max_length=150, help_text='Must end with @iitbhilai.ac.in.')
     contact_number = forms.CharField(
         label='Contact number',
         max_length=20,
@@ -286,7 +296,8 @@ class RequesterAdminEditForm(ActionForm):
 
     def clean_email(self):
         from .models import RequesterProfile
-        email = self.cleaned_data['email'].strip().lower()
+        allow_any = bool(self.profile and self.profile.user.is_superuser)
+        email = validate_institute_email(self.cleaned_data['email'], allow_any=allow_any)
         User = get_user_model()
         users = User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email))
         profs = RequesterProfile.objects.filter(email__iexact=email)

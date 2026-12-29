@@ -46,6 +46,33 @@ class Category(models.Model):
         return self.name
 
 
+class SubCategory(models.Model):
+    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name='subcategories')
+    name = models.CharField(max_length=120)
+    code = models.CharField(max_length=15, validators=[code_validator])
+    description = models.TextField(blank=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='deleted_inventory_subcategories',
+    )
+
+    class Meta:
+        ordering = ['category__name', 'name']
+        verbose_name_plural = 'sub categories'
+        constraints = [
+            models.UniqueConstraint(Lower('name'), 'category', name='unique_subcategory_name_per_category'),
+            models.UniqueConstraint(Lower('code'), 'category', name='unique_subcategory_code_per_category'),
+        ]
+
+    def __str__(self):
+        return f'{self.category.name} → {self.name}'
+
+
 class Recipient(models.Model):
     identifier = models.CharField(max_length=50, unique=True)
     full_name = models.CharField(max_length=150)
@@ -100,6 +127,7 @@ class Component(models.Model):
     location = models.CharField(max_length=120, default='Lab store')
     department = models.ForeignKey(Department, null=True, blank=True, on_delete=models.PROTECT)
     category = models.ForeignKey(Category, null=True, blank=True, on_delete=models.PROTECT)
+    sub_category = models.ForeignKey(SubCategory, null=True, blank=True, on_delete=models.PROTECT, related_name='components')
     description = models.TextField(blank=True)
     stock_type = models.CharField(max_length=10, choices=StockType.choices, default=StockType.REUSABLE)
     unit = models.CharField(max_length=30, default='pcs')
@@ -280,3 +308,44 @@ class EmailLog(models.Model):
 
     def __str__(self):
         return f'{self.get_event_type_display()} -> {self.recipient_email} ({self.status})'
+
+
+def item_type_image_upload_path(instance, filename):
+    import os
+    from uuid import uuid4
+    ext = os.path.splitext(filename or '')[1].lower()
+    if ext not in ('.jpg', '.jpeg', '.png', '.webp', '.gif'):
+        ext = '.png'
+    return f'item-types/{instance.item_type_id}/{uuid4().hex}{ext}'
+
+
+class ItemTypeImage(models.Model):
+    item_type = models.ForeignKey(ItemType, on_delete=models.CASCADE, related_name='images')
+    image = models.FileField(upload_to=item_type_image_upload_path)
+    label = models.CharField(max_length=120, blank=True, default='')
+    sort_order = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='uploaded_item_type_images',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name='deleted_inventory_itemtypeimages',
+    )
+
+    class Meta:
+        ordering = ['sort_order', 'pk']
+
+    def __str__(self):
+        tag = f' — {self.label}' if self.label else ''
+        return f'{self.item_type.name} image #{self.pk}{tag}'

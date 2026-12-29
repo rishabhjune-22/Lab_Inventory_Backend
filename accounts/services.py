@@ -4,6 +4,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from inventory.services.common import record_audit
+from inventory.validators import validate_institute_email
 from .models import StaffAccountAction, StaffProfile
 
 
@@ -15,7 +16,7 @@ def require_superadmin(user):
 @transaction.atomic
 def submit_signup(full_name, email, department, designation, password):
     User = get_user_model()
-    email = email.strip().lower()
+    email = validate_institute_email(email)
     if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists() or StaffProfile.objects.filter(email__iexact=email).exists():
         raise ValidationError('An account or application already exists for this email.')
     user = User.objects.create_user(
@@ -181,7 +182,7 @@ def submit_requester_signup(full_name, roll_number, branch, email, course, passw
         specialization = Specialization.objects.filter(pk=specialization.pk, active=True, course__active=True).filter(Q(academic_branch__isnull=True) | Q(academic_branch__active=True)).first()
         if specialization is None or course_option is None or specialization.course_id != course_option.pk or (branch_option is not None and specialization.academic_branch_id != branch_option.pk):
             raise ValidationError('Select a specialization belonging to the selected course and branch.')
-    email = email.strip().lower()
+    email = validate_institute_email(email)
     roll_number = validate_recipient_id(roll_number)
     User = get_user_model()
     if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
@@ -266,7 +267,7 @@ def update_requester(admin, profile_id, token, full_name, roll_number, branch, e
         if specialization.is_deleted or specialization.course_id != course_option.pk or (specialization.academic_branch_id and specialization.academic_branch_id != branch_option.pk):
             raise ValidationError('Select a specialization belonging to the selected course and branch.')
 
-    email = email.strip().lower()
+    email = validate_institute_email(email, allow_any=bool(user.is_superuser))
     roll_number = validate_recipient_id(roll_number)
     contact_number = (contact_number or '').strip()
 
@@ -375,7 +376,7 @@ def assign_staff_department(admin, token, user_id, full_name, email, department,
     if not user.is_staff or not user.is_active or user.is_superuser:
         raise PermissionDenied('Choose an active staff account. Superadmins already have access to all departments.')
     Operation.objects.create(token=token)
-    email = email.strip().lower()
+    email = validate_institute_email(email, allow_any=bool(user.is_superuser))
     if User.objects.exclude(pk=user.pk).filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
         raise ValidationError('This email is already used by another account.')
     profile = StaffProfile.objects.filter(user=user).first()
@@ -472,3 +473,239 @@ def set_staff_reports_access(admin, profile_id, token, enabled):
         details=f'{"Granted" if enabled else "Revoked"} {REPORTS_GROUP_NAME} group access',
     )
     return profile
+
+
+def available_roles(user):
+    """Return active workspace roles available to this user (e.g. ['staff', 'requester'])."""
+    from .models import RequesterProfile
+    if not user or not user.is_authenticated or not user.is_active:
+        return []
+    roles = []
+    staff_prof = StaffProfile.objects.filter(user=user).first()
+    has_staff = bool(
+        user.is_superuser
+        or (user.is_staff and (staff_prof is None or (staff_prof.status == StaffProfile.Status.APPROVED and not staff_prof.is_deleted)))
+    )
+    has_requester = RequesterProfile.objects.filter(user=user, is_deleted=False).exists()
+    if has_staff:
+        roles.append('superadmin' if user.is_superuser else 'staff')
+    if has_requester:
+        roles.append('requester')
+    return roles
+
+
+def effective_role(user, session=None):
+    roles = available_roles(user)
+    if not roles:
+        return 'requester'
+    chosen = (session.get('active_role') if session is not None else None) or ''
+    if chosen == 'staff' and 'superadmin' in roles:
+        return 'superadmin'
+    if chosen in roles:
+        return chosen
+    return roles[0]
+
+
+@transaction.atomic
+def grant_requester_to_user(admin, token, user_id, roll_number, course, branch, contact_number='', specialization=None):
+    from inventory.models import Operation, Recipient
+    from inventory.validators import validate_recipient_id
+    from .models import AcademicBranch, Course, RequesterProfile, Specialization
+    require_superadmin(admin)
+    Operation.objects.create(token=token)
+    User = get_user_model()
+    user = User.objects.select_for_update().get(pk=user_id)
+    if not user.is_active:
+        raise ValidationError('Activate this user account before granting requester access.')
+
+    branch_option = AcademicBranch.objects.filter(pk=branch.pk if isinstance(branch, AcademicBranch) else branch, active=True, is_deleted=False).first()
+    if branch_option is None:
+        raise ValidationError('Select an available branch.')
+    course_option = Course.objects.filter(pk=course.pk if isinstance(course, Course) else course, active=True, is_deleted=False).first()
+    if course_option is None:
+        raise ValidationError('Select an available course.')
+    if not course_option.branches.filter(pk=branch_option.pk, active=True, is_deleted=False).exists():
+        raise ValidationError('Select a branch offered by the selected course.')
+    spec_obj = None
+    if specialization:
+        spec_obj = Specialization.objects.filter(
+            pk=specialization.pk if isinstance(specialization, Specialization) else specialization,
+            active=True, is_deleted=False, course=course_option, academic_branch=branch_option,
+        ).first()
+        if spec_obj is None:
+            raise ValidationError('Select a specialization belonging to the selected course and branch.')
+
+    roll_number = validate_recipient_id(roll_number)
+    contact_number = (contact_number or '').strip()
+    email = (user.email or user.username).strip().lower()
+    full_name = (user.get_full_name() or user.username).strip()
+
+    existing_profile = RequesterProfile.objects.filter(user=user).first()
+    if existing_profile and not existing_profile.is_deleted:
+        raise ValidationError('This user already has requester access.')
+    if RequesterProfile.objects.exclude(user=user).filter(roll_number__iexact=roll_number).exists():
+        raise ValidationError('Another requester account already uses this roll / employee ID.')
+
+    if existing_profile and existing_profile.is_deleted:
+        recipient = Recipient.objects.select_for_update().get(pk=existing_profile.recipient_id)
+        if Recipient.objects.exclude(pk=recipient.pk).filter(Q(identifier__iexact=roll_number) | Q(email__iexact=email)).exists():
+            raise ValidationError('This roll / employee ID or email is used by another recipient record.')
+        recipient.identifier = roll_number
+        recipient.full_name = full_name
+        recipient.email = email
+        recipient.is_deleted = False
+        recipient.deleted_at = None
+        recipient.deleted_by = None
+        recipient.save(update_fields=['identifier', 'full_name', 'email', 'is_deleted', 'deleted_at', 'deleted_by'])
+        existing_profile.full_name = full_name
+        existing_profile.roll_number = roll_number
+        existing_profile.contact_number = contact_number
+        existing_profile.email = email
+        existing_profile.course = course_option.name
+        existing_profile.course_option = course_option
+        existing_profile.branch = branch_option.name
+        existing_profile.branch_option = branch_option
+        existing_profile.specialization = spec_obj
+        existing_profile.is_deleted = False
+        existing_profile.deleted_at = None
+        existing_profile.deleted_by = None
+        existing_profile.save()
+        profile = existing_profile
+    else:
+        existing_recs = list(Recipient.objects.filter(Q(identifier__iexact=roll_number) | Q(email__iexact=email)))
+        if existing_recs:
+            if len(existing_recs) != 1 or existing_recs[0].identifier.upper() != roll_number or existing_recs[0].email.lower() != email:
+                raise ValidationError('This roll / employee ID or email is already registered with different recipient details.')
+            recipient = existing_recs[0]
+            if recipient.is_deleted:
+                recipient.is_deleted = False
+                recipient.deleted_at = None
+                recipient.deleted_by = None
+                recipient.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by'])
+        else:
+            recipient = Recipient.objects.create(identifier=roll_number, full_name=full_name, email=email)
+        profile = RequesterProfile.objects.create(
+            user=user, recipient=recipient, full_name=full_name, roll_number=roll_number,
+            contact_number=contact_number, email=email, course=course_option.name,
+            course_option=course_option, branch=branch_option.name, branch_option=branch_option,
+            specialization=spec_obj,
+        )
+
+    record_audit(
+        admin, 'admin', 'user_grant_requester',
+        target_type='user', target_id=user.pk,
+        target_label=f'{full_name} ({roll_number})',
+        department=branch_option.department,
+        details=f'Granted dual requester access ({course_option.name} · {branch_option.name})',
+    )
+    return profile
+
+
+@transaction.atomic
+def revoke_requester_from_user(admin, token, user_id):
+    from inventory.models import Operation
+    from .models import RequesterProfile
+    require_superadmin(admin)
+    Operation.objects.create(token=token)
+    user = get_user_model().objects.select_for_update().get(pk=user_id)
+    profile = RequesterProfile.objects.select_for_update().filter(user=user, is_deleted=False).first()
+    if profile is None:
+        raise ValidationError('This user does not have active requester access.')
+    profile.is_deleted = True
+    profile.deleted_at = timezone.now()
+    profile.deleted_by = admin
+    profile.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by'])
+    # Only deactivate user if they have no staff/superadmin access remaining
+    if not user.is_staff and not user.is_superuser:
+        user.is_active = False
+        user.save(update_fields=['is_active'])
+        revoke_user_sessions(user)
+    record_audit(
+        admin, 'admin', 'user_revoke_requester',
+        target_type='user', target_id=user.pk,
+        target_label=f'{profile.full_name} ({profile.roll_number})',
+        details='Revoked requester access (soft-deleted RequesterProfile)',
+    )
+    return profile
+
+
+@transaction.atomic
+def grant_staff_to_user(admin, token, user_id, department, designation):
+    from inventory.models import Department, Operation
+    require_superadmin(admin)
+    Operation.objects.create(token=token)
+    user = get_user_model().objects.select_for_update().get(pk=user_id)
+    if not user.is_active:
+        raise ValidationError('Activate this user account before granting staff access.')
+    dept = department if isinstance(department, Department) else Department.objects.filter(pk=department, is_active=True, is_deleted=False).first()
+    if dept is None or dept.is_deleted or not dept.is_active:
+        raise ValidationError('Select an active department.')
+    designation = ' '.join((designation or '').split())[:120]
+    if not designation:
+        raise ValidationError('Enter a staff designation.')
+    email = (user.email or user.username).strip().lower()
+    full_name = (user.get_full_name() or user.username).strip()
+
+    user.is_staff = True
+    user.save(update_fields=['is_staff'])
+    profile = StaffProfile.objects.filter(user=user).first()
+    if profile is None:
+        profile = StaffProfile.objects.create(
+            user=user, full_name=full_name, email=email, department=dept,
+            designation=designation, status=StaffProfile.Status.APPROVED,
+            reviewed_by=admin, reviewed_at=timezone.now(),
+            review_notes='Granted dual staff access by superadmin',
+        )
+    else:
+        profile.full_name = full_name
+        profile.email = email
+        profile.department = dept
+        profile.designation = designation
+        profile.status = StaffProfile.Status.APPROVED
+        profile.reviewed_by = admin
+        profile.reviewed_at = timezone.now()
+        profile.review_notes = 'Granted dual staff access by superadmin'
+        profile.is_deleted = False
+        profile.deleted_at = None
+        profile.deleted_by = None
+        profile.save()
+    record_audit(
+        admin, 'admin', 'user_grant_staff',
+        target_type='user', target_id=user.pk,
+        target_label=f'{full_name} ({email})',
+        department=dept,
+        details=f'Granted dual staff access ({designation} · {dept.code})',
+    )
+    return profile
+
+
+@transaction.atomic
+def revoke_staff_from_user(admin, token, user_id):
+    from inventory.models import Operation
+    from .models import RequesterProfile
+    require_superadmin(admin)
+    Operation.objects.create(token=token)
+    user = get_user_model().objects.select_for_update().get(pk=user_id)
+    if user.is_superuser or user.pk == admin.pk:
+        raise ValidationError('Superadmin accounts cannot have staff access revoked here.')
+    if not user.is_staff:
+        raise ValidationError('This user does not have staff access.')
+    user.is_staff = False
+    user.save(update_fields=['is_staff'])
+    profile = StaffProfile.objects.select_for_update().filter(user=user, is_deleted=False).first()
+    if profile is not None:
+        profile.is_deleted = True
+        profile.deleted_at = timezone.now()
+        profile.deleted_by = admin
+        profile.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by'])
+    if not RequesterProfile.objects.filter(user=user, is_deleted=False).exists():
+        user.is_active = False
+        user.save(update_fields=['is_active'])
+        revoke_user_sessions(user)
+    record_audit(
+        admin, 'admin', 'user_revoke_staff',
+        target_type='user', target_id=user.pk,
+        target_label=f'{user.get_full_name() or user.username} ({user.email})',
+        details='Revoked staff access (preserved requester access if present)',
+    )
+    return user

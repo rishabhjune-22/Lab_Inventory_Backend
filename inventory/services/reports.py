@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from accounts.models import RequesterProfile
 from accounts.services import require_reports_access
-from inventory.models import Borrowing, Category, Department, Event, Recipient
+from inventory.models import Borrowing, Category, Department, Event, Recipient, SubCategory
 from inventory.permissions import staff_department_id
 
 
@@ -19,6 +19,7 @@ REPORT_HEADERS = [
     'Component',
     'Barcode',
     'Category',
+    'Sub category',
     'Department',
     'Stock type',
     'ID / Roll no.',
@@ -94,6 +95,7 @@ def build_reports_data(user, params):
     stock_type_filter = (params.get('stock_type') or 'all').strip()
     status_filter = (params.get('status') or 'all').strip()
     category_filter = (params.get('category') or '').strip()
+    sub_category_filter = (params.get('sub_category') or '').strip()
     course_filter = (params.get('course') or '').strip()
     date_from = _parse_date(params.get('date_from'))
     date_to = _parse_date(params.get('date_to'))
@@ -107,7 +109,7 @@ def build_reports_data(user, params):
 
     if include_reusable:
         bqs = Borrowing.objects.select_related(
-            'component', 'component__item_type', 'component__category', 'component__department',
+            'component', 'component__item_type', 'component__category', 'component__sub_category', 'component__department',
             'recipient', 'issued_by',
         )
         if selected_dept == 'unassigned':
@@ -116,6 +118,8 @@ def build_reports_data(user, params):
             bqs = bqs.filter(component__department_id=int(selected_dept))
         if category_filter.isdigit():
             bqs = bqs.filter(component__category_id=int(category_filter))
+        if sub_category_filter.isdigit():
+            bqs = bqs.filter(component__sub_category_id=int(sub_category_filter))
         if date_from:
             bqs = bqs.filter(issued_at__date__gte=date_from)
         if date_to:
@@ -124,7 +128,7 @@ def build_reports_data(user, params):
 
     if include_consumable:
         eqs = Event.objects.filter(action='consume').select_related(
-            'component', 'component__item_type', 'component__category', 'component__department',
+            'component', 'component__item_type', 'component__category', 'component__sub_category', 'component__department',
             'recipient', 'staff',
         )
         if selected_dept == 'unassigned':
@@ -133,6 +137,8 @@ def build_reports_data(user, params):
             eqs = eqs.filter(component__department_id=int(selected_dept))
         if category_filter.isdigit():
             eqs = eqs.filter(component__category_id=int(category_filter))
+        if sub_category_filter.isdigit():
+            eqs = eqs.filter(component__sub_category_id=int(sub_category_filter))
         if date_from:
             eqs = eqs.filter(created_at__date__gte=date_from)
         if date_to:
@@ -177,6 +183,7 @@ def build_reports_data(user, params):
             'component_name': b.component.name,
             'barcode': b.component.barcode,
             'category': b.component.category.name if b.component.category_id else '',
+            'sub_category': b.component.sub_category.name if b.component.sub_category_id else '',
             'department': b.component.department.name if b.component.department_id else 'Unassigned',
             'department_code': b.component.department.code if b.component.department_id else 'Unassigned',
             'stock_type': 'reusable',
@@ -206,6 +213,7 @@ def build_reports_data(user, params):
             'component_name': e.component.name,
             'barcode': e.component.barcode,
             'category': e.component.category.name if e.component.category_id else '',
+            'sub_category': e.component.sub_category.name if e.component.sub_category_id else '',
             'department': e.component.department.name if e.component.department_id else 'Unassigned',
             'department_code': e.component.department.code if e.component.department_id else 'Unassigned',
             'stock_type': 'consumable',
@@ -234,7 +242,7 @@ def build_reports_data(user, params):
             continue
         if q:
             hay = ' '.join([
-                row['component_name'], row['barcode'], row['category'], row['department'],
+                row['component_name'], row['barcode'], row['category'], row['sub_category'], row['department'],
                 row['department_code'], row['roll'], row['name'], row['email'],
                 row['contact_number'], row['course'], row['branch'], row['issued_by'], row['remarks'],
             ]).lower()
@@ -264,6 +272,7 @@ def build_reports_data(user, params):
         'selected_department': selected_dept,
         'departments': list(allowed_depts.values('id', 'code', 'name')),
         'categories': list(Category.objects.filter(is_deleted=False).values('id', 'name', 'code')),
+        'sub_categories': list(SubCategory.objects.filter(is_deleted=False).values('id', 'category_id', 'name', 'code')),
         'courses': courses,
     }
     return filtered, summary, meta
@@ -276,6 +285,7 @@ def row_to_export_cells(row):
         row['component_name'],
         row['barcode'],
         row['category'],
+        row['sub_category'],
         row['department_code'],
         row['stock_type_label'],
         row['roll'],

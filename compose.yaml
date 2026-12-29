@@ -14,6 +14,8 @@ services:
       RUN_MIGRATIONS: "0"
     ports:
       - "7001:8000"
+    volumes:
+      - lab_inventory_media:/app/media
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/portal/v1/session/',timeout=5).close()"]
       interval: 15s
@@ -32,7 +34,11 @@ services:
     environment:
       BACKEND_UPSTREAM: backend:8000
     ports:
-      - "7000:80"
+      - "7443:443"
+    volumes:
+      - /home/cse/lab-inventory-tls/server:/etc/nginx/tls/server:ro
+      - /home/cse/lab-inventory-tls/public:/etc/nginx/tls/public:ro
+      - lab_inventory_media:/var/www/media:ro
     depends_on:
       backend:
         condition: service_healthy
@@ -44,3 +50,6 @@ networks:
   production_database:
     external: true
     name: ${PRODUCTION_DATABASE_NETWORK:-lab_inventory_inventory_network}
+
+volumes:
+  lab_inventory_media:

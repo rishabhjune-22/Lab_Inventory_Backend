@@ -1,6 +1,6 @@
 from django import forms
 from .forms import ActionForm
-from .models import Department, Category, Component
+from .models import Department, Category, Component, SubCategory
 from .validators import validate_recipient_id
 
 
@@ -11,6 +11,18 @@ class DepartmentAction(ActionForm):
 class ReceiptForm(DepartmentAction):
     name = forms.CharField(max_length=120, label='Item type / component name')
     category = forms.ModelChoiceField(queryset=Category.objects.filter(is_deleted=False), required=False)
+    sub_category = forms.ModelChoiceField(queryset=SubCategory.objects.filter(is_deleted=False).select_related('category'), required=False, label='Sub category (optional)')
+
+    def clean(self):
+        data = super().clean()
+        cat = data.get('category')
+        sub = data.get('sub_category')
+        if sub is not None:
+            if cat is None:
+                data['category'] = sub.category
+            elif sub.category_id != cat.pk:
+                self.add_error('sub_category', 'Selected sub category does not belong to the chosen category.')
+        return data
     stock_type = forms.ChoiceField(choices=Component.StockType.choices)
     quantity = forms.IntegerField(min_value=1, max_value=1000000, label='Individual units received')
     unit = forms.CharField(max_length=30, initial='pcs')

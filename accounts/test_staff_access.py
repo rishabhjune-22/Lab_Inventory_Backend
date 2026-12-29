@@ -24,7 +24,7 @@ class StaffAccessTests(TestCase):
     def setUp(self):
         self.admin = get_user_model().objects.create_superuser('access-admin', password=self.password)
         department = Department.objects.create(code='ACCESS', name='Staff access laboratory')
-        self.profile = submit_signup('Lab staff', 'staff-access@example.test', department, 'Assistant', self.password)
+        self.profile = submit_signup('Lab staff', 'staff-access@iitbhilai.ac.in', department, 'Assistant', self.password)
         self.client.force_login(self.admin)
         self.url = reverse('superadmin_staff_access', args=[self.profile.pk])
 

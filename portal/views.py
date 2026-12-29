@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model, login, logout
 from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import F, Q, Sum
+from django.db.models import F, Prefetch, Q, Sum
 from django.forms.models import model_to_dict
 from django.http import HttpResponse
 from django.middleware.csrf import get_token
@@ -12,16 +12,18 @@ from django.shortcuts import get_object_or_404
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect
 from rest_framework.exceptions import ValidationError, NotAuthenticated, NotFound
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from accounts import forms as af, services as account
 from accounts.models import StaffProfile, RequesterProfile, AcademicBranch, Course, Specialization
 from inventory import forms as cf, quantity_forms as qf, quantity as stock
-from inventory.models import AuditLog, Component, Department, Category, Recipient, Borrowing, Operation, ItemType
+from inventory.models import AuditLog, Component, Department, Category, SubCategory, Recipient, Borrowing, Operation, ItemType, ItemTypeImage
 from inventory.permissions import components_for, departments_for, events_for, scope_department_field, scoped, staff_department_id
 from inventory.services import inventory_summary, restore_catalog, save_catalog, soft_delete_catalog
 from inventory.services.common import extract_client_ip, record_audit, reset_audit_ip, set_audit_ip
+from inventory.services.images import active_images_for, replace_item_image, save_uploaded_image, serialize_item_image, soft_delete_item_image
 from requisitions import forms as rf, services as requests, cart as carts
 from requisitions.models import Cart, StockRequest
 import secrets
@@ -33,13 +35,23 @@ from scanner.models import WebScanEvent, WebScanSession
 from .serializers import FormSerializer, RequestSerializer, CheckoutSerializer
 
 
-def user_data(user):
+def user_data(user, session=None):
     if not user.is_authenticated:
         return None
     profile = getattr(user, 'staff_profile', None)
+    if profile is not None and (profile.is_deleted or profile.status != 'approved'):
+        profile = None
     requester = getattr(user, 'requester_profile', None)
+    if requester is not None and requester.is_deleted:
+        requester = None
+    roles = account.available_roles(user)
+    active_role = account.effective_role(user, session)
     return {'id': user.pk, 'name': user.get_full_name() or user.username, 'email': user.email,
-            'role': 'superadmin' if user.is_superuser else 'staff' if user.is_staff else 'requester',
+            'role': active_role,
+            'available_roles': roles,
+            'dual_role': len(roles) > 1,
+            'has_staff': any(r in ('staff', 'superadmin') for r in roles),
+            'has_requester': 'requester' in roles,
             'department': profile.department_id if profile else None,
             'username': user.username, 'department_code': profile.department.code if profile else '',
             'designation': profile.designation if profile else '', 'roll': requester.roll_number if requester else '',
@@ -52,9 +64,13 @@ def component_data(c):
             'department_code': c.department.code if c.department_id else 'Unassigned',
             'department_title': c.department.name if c.department_id else 'Unassigned',
             'stock_type_display': c.get_stock_type_display(), 'category': str(c.category) if c.category_id else '',
+            'sub_category': c.sub_category.name if c.sub_category_id else '', 'sub_category_id': c.sub_category_id,
             'available': c.available, 'blocked': c.blocked, 'unit': c.unit, 'location': c.location,
             'stock_type': c.stock_type, 'minimum_stock_level': c.minimum_stock_level, 'description': c.description,
-            'stock_label': 'In stock' if c.available >= 10 else 'Few stocks' if c.available else 'Out of stock'}
+            'stock_label': 'In stock' if c.available >= 10 else 'Few stocks' if c.available else 'Out of stock',
+            'item_type_id': c.item_type_id,
+            'primary_image': (active_images_for(c.item_type)[0].image.url if (c.item_type_id and active_images_for(c.item_type)) else ''),
+            'image_count': len(active_images_for(c.item_type)) if c.item_type_id else 0}
 
 
 def borrowing_data(b):
@@ -104,7 +120,7 @@ def validate(factory, data):
 
 
 CATALOG = {'component': (Component, cf.ComponentForm), 'department': (Department, cf.DepartmentForm),
-           'category': (Category, cf.CategoryForm), 'recipient': (Recipient, cf.RecipientForm),
+           'category': (Category, cf.CategoryForm), 'sub-category': (SubCategory, cf.SubCategoryForm), 'recipient': (Recipient, cf.RecipientForm),
            'item-type': (ItemType, cf.ItemTypeForm), 'course': (Course, af.CourseForm), 'branch': (AcademicBranch, af.AcademicBranchForm),
            'specialization': (Specialization, af.SpecializationForm)}
 ACADEMIC = {'course', 'branch', 'specialization'}
@@ -120,7 +136,7 @@ def catalog_form(kind, user, data=None, pk=None):
     model, cls = CATALOG[kind]
     if kind == 'component':
         qs = components_for(user)
-    elif kind in ('department', 'item-type', 'course', 'branch', 'specialization'):
+    elif kind in ('department', 'item-type', 'category', 'sub-category', 'recipient', 'course', 'branch', 'specialization'):
         qs = model.objects.filter(is_deleted=False)
     else:
         qs = model.objects.all()
@@ -150,7 +166,7 @@ def form_for(kind, user, data=None, pk=None):
         account.require_superadmin(user)
         u = get_object_or_404(get_user_model(), pk=pk, is_staff=True, is_active=True, is_superuser=False)
         p = getattr(u, 'staff_profile', None)
-        return af.StaffAssignmentForm(data, initial={'full_name': p.full_name if p else u.get_full_name(), 'email': u.email, 'department': p.department_id if p else None, 'designation': p.designation if p else ''})
+        return af.StaffAssignmentForm(data, target_user=u, initial={'full_name': p.full_name if p else u.get_full_name(), 'email': u.email, 'department': p.department_id if p else None, 'designation': p.designation if p else ''})
     if kind in ('receive', 'issue', 'repair', 'return'):
         staff_department_id(user)
         cls = {'receive': qf.ReceiptForm, 'issue': qf.IssueForm, 'repair': qf.RepairForm, 'return': qf.ReturnForm}[kind]
@@ -218,7 +234,7 @@ class PortalView(APIView):
 class SessionView(PortalView):
     permission_classes = [AllowAny]
     def get(self, request):
-        return Response({'user': user_data(request.user), 'csrf': get_token(request)})
+        return Response({'user': user_data(request.user, request.session), 'csrf': get_token(request)})
 
 
 @method_decorator(csrf_protect, name='dispatch')
@@ -229,9 +245,33 @@ class LoginView(PortalView):
         if not form.is_valid():
             return Response({'errors': form.errors.get_json_data()}, status=400)
         user = form.get_user()
+        roles = account.available_roles(user)
+        if not roles:
+            return Response({'detail': 'No active workspace role is assigned to this account.'}, status=403)
+        chosen = (request.data.get('role') or '').strip().lower()
+        if len(roles) > 1 and not chosen:
+            request.session['pending_role_user_id'] = user.pk
+            request.session['pending_role_at'] = timezone.now().isoformat()
+            return Response({
+                'requires_role_selection': True,
+                'available_roles': roles,
+                'user_name': user.get_full_name() or user.username,
+                'csrf': get_token(request),
+            })
+        if chosen == 'staff' and 'superadmin' in roles:
+            active_role = 'superadmin'
+        elif chosen in roles:
+            active_role = chosen
+        elif chosen:
+            return Response({'detail': 'You do not have access to the selected role.'}, status=403)
+        else:
+            active_role = roles[0]
         login(request._request, user, backend='accounts.backends.EmailOrUsernameBackend')
-        record_audit(user, 'auth', 'login', target_type='user', target_id=user.pk, target_label=user.username, details='Portal sign-in')
-        return Response({'user': user_data(user), 'csrf': get_token(request)})
+        request.session['active_role'] = active_role
+        request.session.pop('pending_role_user_id', None)
+        request.session.pop('pending_role_at', None)
+        record_audit(user, 'auth', 'login', target_type='user', target_id=user.pk, target_label=user.username, details=f'Portal sign-in as {active_role}')
+        return Response({'user': user_data(user, request.session), 'csrf': get_token(request)})
 
 
 class LogoutView(PortalView):
@@ -255,7 +295,8 @@ class SignupView(PortalView):
             return Response({'detail': 'Staff application submitted. Your account must be approved by the superadmin.'}, status=201)
         profile = account.submit_requester_signup(data['full_name'], data['roll_number'], data['branch'], data['email'], data['course'], data['password1'], data['specialization'], contact_number=data['contact_number'])
         login(request._request, profile.user, backend='accounts.backends.EmailOrUsernameBackend')
-        return Response({'user': user_data(profile.user), 'csrf': get_token(request)}, status=201)
+        request.session['active_role'] = 'requester'
+        return Response({'user': user_data(profile.user, request.session), 'csrf': get_token(request)}, status=201)
 
 
 class OptionsView(PortalView):
@@ -267,7 +308,8 @@ class OptionsView(PortalView):
         return Response({'departments': list(departments.values('id','name','code')),
                          'courses': [{'id': c.pk, 'name': c.name, 'branches': list(c.branches.filter(active=True, is_deleted=False).values_list('pk',flat=True))} for c in Course.objects.filter(active=True, is_deleted=False)],
                          'branches': list(AcademicBranch.objects.filter(active=True, is_deleted=False).values('id','name','department_id')),
-                         'specializations': list(Specialization.objects.filter(active=True, is_deleted=False, course__active=True, course__is_deleted=False, academic_branch__active=True, academic_branch__is_deleted=False).values('id','name','course_id','academic_branch_id'))})
+                         'specializations': list(Specialization.objects.filter(active=True, is_deleted=False, course__active=True, course__is_deleted=False, academic_branch__active=True, academic_branch__is_deleted=False).values('id','name','course_id','academic_branch_id')),
+                         'sub_categories': list(SubCategory.objects.filter(is_deleted=False, category__is_deleted=False).values('id','category_id','name','code'))})
 
 
 class SchemaView(PortalView):
@@ -287,6 +329,7 @@ class SchemaView(PortalView):
                     'name': component.name,
                     'department': '' if component.department_id is None else str(component.department_id),
                     'category': '' if component.category_id is None else str(component.category_id),
+                    'sub_category': '' if component.sub_category_id is None else str(component.sub_category_id),
                     'stock_type': component.stock_type,
                     'unit': component.unit,
                     'location': component.location,
@@ -316,14 +359,16 @@ class SchemaView(PortalView):
 
 class InventoryView(PortalView):
     def get(self, request, pk=None):
-        requester = not (request.user.is_staff or request.user.is_superuser)
+        requester = account.effective_role(request.user, request.session) == 'requester'
         if requester:
             requests.requester_profile(request.user)
-        qs = (Component.objects.filter(Q(department__isnull=True) | Q(department__is_active=True, department__is_deleted=False), Q(item_type__isnull=True) | Q(item_type__is_active=True, item_type__is_deleted=False)) if requester else components_for(request.user)).select_related('department','category','item_type').order_by('name','pk')
+        qs = (Component.objects.filter(Q(department__isnull=True) | Q(department__is_active=True, department__is_deleted=False), Q(item_type__isnull=True) | Q(item_type__is_active=True, item_type__is_deleted=False)) if requester else components_for(request.user)).select_related('department','category','sub_category','item_type').prefetch_related(Prefetch('item_type__images', queryset=ItemTypeImage.objects.filter(is_deleted=False).select_related('uploaded_by').order_by('sort_order','pk'), to_attr='active_images')).order_by('name','pk')
         if pk:
             if requester: raise PermissionDenied('Item details are available to staff.')
             c = get_object_or_404(qs, pk=pk)
-            return Response({**component_data(c), 'borrowings': [borrowing_data(x) for x in c.borrowings.select_related('component__item_type','component__department','issued_by').all()] if not requester else [],
+            return Response({**component_data(c),
+                             'images': [serialize_item_image(img) for img in active_images_for(c.item_type)] if c.item_type_id else [],
+                             'borrowings': [borrowing_data(x) for x in c.borrowings.select_related('component__item_type','component__department','issued_by').all()] if not requester else [],
                              'events': [event_data(x) for x in c.event_set.select_related('staff','component__item_type','borrowing')[:100]] if not requester else []})
         totals = qs.aggregate(available=Sum('available'), blocked=Sum('blocked'))
         loans = Borrowing.objects.filter(component__in=qs)
@@ -331,7 +376,7 @@ class InventoryView(PortalView):
         totals['missing'] = loans.aggregate(n=Sum('missing'))['n'] or 0
         q = request.query_params.get('q','').strip()
         if q:
-            cond = Q(name__icontains=q)|Q(category__name__icontains=q)|Q(department__name__icontains=q)|Q(department__code__icontains=q)
+            cond = Q(name__icontains=q)|Q(category__name__icontains=q)|Q(sub_category__name__icontains=q)|Q(department__name__icontains=q)|Q(department__code__icontains=q)
             if q.upper().startswith('TYP-') and q[4:].isdigit(): cond |= Q(item_type_id=int(q[4:]))
             qs = qs.filter(cond)
         if request.query_params.get('department','').isdigit(): qs = qs.filter(department_id=request.query_params['department'])
@@ -469,14 +514,15 @@ class CheckoutView(PortalView):
 
 class RequestsView(PortalView):
     def get(self, request):
-        if request.user.is_staff or request.user.is_superuser: qs=requests.requests_for(request.user)
+        is_req_mode = account.effective_role(request.user, request.session) == 'requester'
+        if not is_req_mode and (request.user.is_staff or request.user.is_superuser): qs=requests.requests_for(request.user)
         else: qs=StockRequest.objects.filter(requester=requests.requester_profile(request.user))
-        status=request.query_params.get('status','all' if not request.user.is_staff else 'pending')
+        status=request.query_params.get('status','all' if is_req_mode else 'pending')
         if status!='all': qs=qs.filter(status=status)
         q=request.query_params.get('q','').strip()
         if q: qs=qs.filter(Q(requester__roll_number__icontains=q)|Q(requester__full_name__icontains=q)|Q(requester__email__icontains=q))
         result=page(request,request_query(qs),request_data,20)
-        if not request.user.is_staff and not request.user.is_superuser:
+        if is_req_mode:
             result['pending_count']=StockRequest.objects.filter(requester=requests.requester_profile(request.user),status='pending').count()
         return Response(result)
     def post(self, request):
@@ -521,6 +567,7 @@ class StaffView(PortalView):
             return {'id':p.pk,'user_id':p.user_id,'name':p.full_name,'email':p.email,'department':str(p.department),'designation':p.designation,'department_title':p.department.name,
                     'requested_at':p.requested_at,'status':p.status,'active':p.user.is_active,'superuser':p.user.is_superuser,
                     'has_reports':p.user.is_superuser or any(g.name==account.REPORTS_GROUP_NAME for g in p.user.groups.all()),
+                    'has_requester':RequesterProfile.objects.filter(user_id=p.user_id, is_deleted=False).exists(),
                     'review_notes':p.review_notes,'reviewed_at':p.reviewed_at,'reviewed_by':(p.reviewed_by.get_full_name() or p.reviewed_by.username) if p.reviewed_by_id else '',
                     'history':[{'action':a.get_action_display(),'date':a.created_at,'notes':a.notes,'actor':(a.actor.get_full_name() or a.actor.username) if a.actor_id else 'Historical review'} for a in p.account_actions.all()]}
         unassigned=get_user_model().objects.filter(is_staff=True,staff_profile__isnull=True,is_active=True)
@@ -580,9 +627,10 @@ class CatalogOverviewView(PortalView):
         result={
             'summary':[{**component_data(c),'issued':c.issued_quantity,'low_stock':c.low_stock} for c in summary],
             'departments':list(departments_for(request.user).values('id','code','name','description')),
-            'item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'stock_type':t.stock_type,'stock_type_display':t.get_stock_type_display()} for t in ItemType.objects.filter(is_active=True,is_deleted=False).order_by('name','pk')],
+            'item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'stock_type':t.stock_type,'stock_type_display':t.get_stock_type_display(),'primary_image':(t.active_images[0].image.url if t.active_images else ''),'image_count':len(t.active_images)} for t in ItemType.objects.filter(is_active=True,is_deleted=False).prefetch_related(Prefetch('images', queryset=ItemTypeImage.objects.filter(is_deleted=False).order_by('sort_order','pk'), to_attr='active_images')).order_by('name','pk')],
             'archived_item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'deleted_at':t.deleted_at} for t in ItemType.objects.filter(is_deleted=True).order_by('-deleted_at','name')],
             'categories':list(Category.objects.filter(is_deleted=False).values('id','name','code','description')),
+            'sub_categories':[{'id':s.pk,'category_id':s.category_id,'category_name':s.category.name,'name':s.name,'code':s.code,'description':s.description} for s in SubCategory.objects.filter(is_deleted=False,category__is_deleted=False).select_related('category')],
             'recipients':page(request,recipients,lambda r:{'id':r.pk,'identifier':r.identifier,'name':r.full_name,'email':r.email,'department':r.department.code if r.department_id else '—'}),
         }
         if request.user.is_superuser:
@@ -791,6 +839,7 @@ def requester_data(p):
         'specialization': p.specialization.name if p.specialization_id else '',
         'specialization_id': p.specialization_id,
         'active': p.user.is_active,
+        'has_staff': bool(p.user.is_staff or p.user.is_superuser),
         'created_at': p.created_at,
     }
 
@@ -921,3 +970,271 @@ class ReportsExportView(PortalView):
         resp = HttpResponse(payload, content_type=content_type)
         resp['Content-Disposition'] = f'attachment; filename="{filename}"'
         return resp
+
+
+class ItemTypeImagesView(PortalView):
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def get(self, request, item_type_id):
+        item_type = get_object_or_404(ItemType.objects.filter(is_deleted=False), pk=item_type_id)
+        imgs = ItemTypeImage.objects.filter(item_type=item_type, is_deleted=False).select_related('uploaded_by').order_by('sort_order', 'pk')
+        return Response({
+            'item_type': {'id': item_type.pk, 'name': item_type.name, 'barcode': item_type.barcode},
+            'results': [serialize_item_image(i) for i in imgs],
+        })
+
+    def post(self, request, item_type_id):
+        staff_department_id(request.user)
+        item_type = get_object_or_404(ItemType.objects.filter(is_deleted=False), pk=item_type_id)
+        files = request.FILES.getlist('images') or request.FILES.getlist('image')
+        if not files:
+            raise ValidationError('Select at least one PNG, JPG, GIF, or WebP image file.')
+        if len(files) > 20:
+            raise ValidationError('Upload at most 20 images at a time.')
+        labels = request.data.getlist('labels') if hasattr(request.data, 'getlist') else []
+        default_label = str(request.data.get('label', '') or '')
+        created = []
+        for idx, f in enumerate(files):
+            lbl = labels[idx] if idx < len(labels) else default_label
+            created.append(serialize_item_image(save_uploaded_image(request.user, item_type, f, label=lbl)))
+        return Response({'results': created}, status=201)
+
+
+class ItemTypeImageDetailView(PortalView):
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def patch(self, request, item_type_id, image_id):
+        staff_department_id(request.user)
+        img = get_object_or_404(
+            ItemTypeImage.objects.filter(item_type_id=item_type_id, is_deleted=False).select_related('item_type', 'uploaded_by'),
+            pk=image_id,
+        )
+        uploaded = request.FILES.get('image')
+        label = request.data.get('label') if 'label' in request.data else None
+        if uploaded is None and label is None:
+            raise ValidationError('Provide a replacement image file or a new label.')
+        updated = replace_item_image(request.user, img, uploaded_file=uploaded, label=label)
+        return Response(serialize_item_image(updated))
+
+    def delete(self, request, item_type_id, image_id):
+        staff_department_id(request.user)
+        img = get_object_or_404(
+            ItemTypeImage.objects.filter(item_type_id=item_type_id, is_deleted=False).select_related('item_type'),
+            pk=image_id,
+        )
+        soft_delete_item_image(request.user, img)
+        return Response({'detail': 'Image deleted.', 'is_deleted': True})
+
+
+class SearchSuggestionsView(PortalView):
+    """Role- and department-scoped search suggestions triggered after 3+ characters."""
+
+    def get(self, request):
+        q = (request.query_params.get('q') or '').strip()
+        if len(q) < 3:
+            return Response({'results': []})
+        scope = (request.query_params.get('scope') or 'all').strip().lower()
+        user = request.user
+        active_role = account.effective_role(user, request.session)
+        is_super = active_role == 'superadmin' and bool(user.is_superuser)
+        is_staff = active_role in ('staff', 'superadmin') and bool(user.is_staff or user.is_superuser)
+        results = []
+        seen = set()
+
+        def push(kind, kind_label, value, label, sub='', href=''):
+            key = (kind, value.casefold(), href)
+            if key in seen or len(results) >= 12:
+                return
+            seen.add(key)
+            results.append({
+                'kind': kind,
+                'kind_label': kind_label,
+                'value': value,
+                'label': label,
+                'sub': sub,
+                'href': href,
+            })
+
+        def want(*scopes):
+            return scope == 'all' or scope in scopes
+
+        # 1. Items / Components
+        if want('inventory', 'history', 'requests', 'catalog', 'reports', 'audit'):
+            if is_staff:
+                cqs = components_for(user)
+            else:
+                requests.requester_profile(user)
+                cqs = Component.objects.filter(
+                    Q(department__isnull=True) | Q(department__is_active=True, department__is_deleted=False),
+                    Q(item_type__isnull=True) | Q(item_type__is_active=True, item_type__is_deleted=False),
+                    is_deleted=False,
+                )
+            cond = Q(name__icontains=q) | Q(category__name__icontains=q) | Q(department__name__icontains=q) | Q(department__code__icontains=q)
+            if q.upper().startswith('TYP-') and q[4:].isdigit():
+                cond |= Q(item_type_id=int(q[4:]))
+            for c in cqs.filter(cond).select_related('item_type', 'department', 'category').order_by('name')[:5]:
+                dept = c.department.code if c.department_id else 'Unassigned'
+                push(
+                    'item', 'Item', c.name, c.name,
+                    f'{c.barcode} · {dept} · {c.available} {c.unit}',
+                    f'/stock/{c.pk}/' if is_staff else '',
+                )
+
+        # 2. Item types
+        if want('inventory', 'history', 'catalog', 'reports', 'audit'):
+            tcond = Q(name__icontains=q) | Q(key__icontains=q)
+            if q.upper().startswith('TYP-') and q[4:].isdigit():
+                tcond |= Q(pk=int(q[4:]))
+            for t in ItemType.objects.filter(is_active=True, is_deleted=False).filter(tcond).order_by('name')[:4]:
+                push(
+                    'item_type', 'Item type', t.name, t.name,
+                    f'{t.barcode} · {t.get_stock_type_display()}',
+                    f'/catalog/item-type/{t.pk}/' if is_staff else '',
+                )
+
+        # 3. Categories & Sub categories
+        if want('inventory', 'catalog', 'reports'):
+            for cat in Category.objects.filter(is_deleted=False).filter(Q(name__icontains=q) | Q(code__icontains=q)).order_by('name')[:3]:
+                push('category', 'Category', cat.name, cat.name, cat.code, f'/catalog/category/{cat.pk}/' if is_staff else '')
+            for sub in SubCategory.objects.filter(is_deleted=False, category__is_deleted=False).select_related('category').filter(Q(name__icontains=q) | Q(code__icontains=q)).order_by('name')[:3]:
+                push('sub_category', 'Sub category', sub.name, sub.name, f'{sub.category.name} · {sub.code}', f'/catalog/sub-category/{sub.pk}/' if is_staff else '')
+
+        # 4. Departments (staff sees own; superadmin sees all)
+        if want('inventory', 'catalog', 'staff', 'reports', 'audit'):
+            dqs = departments_for(user) if is_staff else Department.objects.filter(is_active=True, is_deleted=False)
+            for d in dqs.filter(Q(name__icontains=q) | Q(code__icontains=q)).order_by('code')[:3]:
+                push('department', 'Department', d.code if scope == 'staff' else d.name, f'{d.code} — {d.name}', d.description[:60], f'/catalog/department/{d.pk}/' if is_super else '')
+
+        # 5. Requesters (staff & superadmin only)
+        if is_staff and want('history', 'requests', 'requesters', 'reports', 'audit'):
+            rqs = RequesterProfile.objects.filter(is_deleted=False).filter(
+                Q(full_name__icontains=q)
+                | Q(roll_number__icontains=q)
+                | Q(email__icontains=q)
+                | Q(contact_number__icontains=q)
+                | Q(course__icontains=q)
+                | Q(branch__icontains=q)
+            ).order_by('full_name')[:5]
+            for r in rqs:
+                push(
+                    'requester', 'Requester', r.roll_number if scope in ('history', 'requests', 'reports') else r.full_name,
+                    f'{r.roll_number} — {r.full_name}',
+                    f'{r.course} · {r.branch}' + (f' · {r.contact_number}' if r.contact_number else ''),
+                    f'/accounts/superadmin/requesters/{r.pk}/' if is_super else f'/requesters/{r.pk}/',
+                )
+
+        # 6. Recipients (staff & superadmin only)
+        if is_staff and want('catalog', 'history'):
+            for rec in Recipient.objects.filter(is_deleted=False).filter(
+                Q(identifier__icontains=q) | Q(full_name__icontains=q) | Q(email__icontains=q)
+            ).order_by('full_name')[:4]:
+                push('recipient', 'Recipient', rec.identifier, f'{rec.identifier} — {rec.full_name}', rec.email, f'/catalog/recipient/{rec.pk}/')
+
+        # 7. Staff (superadmin only)
+        if is_super and want('staff', 'audit'):
+            sqs = StaffProfile.objects.filter(is_deleted=False).select_related('department').filter(
+                Q(full_name__icontains=q) | Q(email__icontains=q) | Q(designation__icontains=q) | Q(department__name__icontains=q)
+            ).order_by('full_name')[:5]
+            for s in sqs:
+                push('staff', 'Staff', s.full_name, s.full_name, f'{s.designation} · {s.department.code} · {s.email}', f'/accounts/superadmin/staff/{s.user_id}/department/')
+
+        # 8. Courses / Branches (superadmin)
+        if is_super and want('requesters', 'reports', 'catalog'):
+            for co in Course.objects.filter(is_deleted=False, name__icontains=q).order_by('name')[:3]:
+                push('course', 'Course', co.name, co.name, 'Active' if co.active else 'Inactive', f'/accounts/superadmin/education/course/{co.pk}/')
+            for br in AcademicBranch.objects.filter(is_deleted=False, name__icontains=q).order_by('name')[:3]:
+                push('branch', 'Branch', br.name, br.name, 'Active' if br.active else 'Inactive', f'/accounts/superadmin/education/branch/{br.pk}/')
+
+        # 9. Audit targets/actions (superadmin only)
+        if is_super and want('audit'):
+            aqs = AuditLog.objects.filter(
+                Q(actor_name__icontains=q) | Q(action__icontains=q) | Q(target_label__icontains=q)
+            ).order_by('-created_at')[:4]
+            for a in aqs:
+                push('audit', 'Audit', a.target_label or a.action, f'{a.action} — {a.target_label or a.actor_name}', f'{a.get_category_display()} · {a.actor_name}', '')
+
+        return Response({'results': results})
+
+
+@method_decorator(csrf_protect, name='dispatch')
+class SelectRoleView(PortalView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        from datetime import datetime
+        uid = request.session.get('pending_role_user_id')
+        at_raw = request.session.get('pending_role_at')
+        if not uid or not at_raw:
+            return Response({'detail': 'Role selection session expired. Please sign in again.'}, status=400)
+        try:
+            at = datetime.fromisoformat(at_raw)
+            if (timezone.now() - at).total_seconds() > 300:
+                request.session.pop('pending_role_user_id', None)
+                request.session.pop('pending_role_at', None)
+                return Response({'detail': 'Role selection timed out. Please sign in again.'}, status=400)
+        except Exception:
+            return Response({'detail': 'Invalid role selection state. Please sign in again.'}, status=400)
+        user = get_user_model().objects.filter(pk=uid, is_active=True).first()
+        if user is None:
+            return Response({'detail': 'Account is no longer active.'}, status=403)
+        roles = account.available_roles(user)
+        chosen = (request.data.get('role') or '').strip().lower()
+        if chosen == 'staff' and 'superadmin' in roles:
+            active_role = 'superadmin'
+        elif chosen in roles:
+            active_role = chosen
+        else:
+            return Response({'detail': 'Choose an available role for your account.'}, status=400)
+        login(request._request, user, backend='accounts.backends.EmailOrUsernameBackend')
+        request.session['active_role'] = active_role
+        request.session.pop('pending_role_user_id', None)
+        request.session.pop('pending_role_at', None)
+        record_audit(user, 'auth', 'login', target_type='user', target_id=user.pk, target_label=user.username, details=f'Portal sign-in as {active_role}')
+        return Response({'user': user_data(user, request.session), 'csrf': get_token(request)})
+
+
+class SwitchRoleView(PortalView):
+    def post(self, request):
+        roles = account.available_roles(request.user)
+        chosen = (request.data.get('role') or '').strip().lower()
+        if chosen == 'staff' and 'superadmin' in roles:
+            active_role = 'superadmin'
+        elif chosen in roles:
+            active_role = chosen
+        else:
+            return Response({'detail': 'You do not have access to the selected workspace role.'}, status=403)
+        request.session['active_role'] = active_role
+        record_audit(request.user, 'auth', 'role_switch', target_type='user', target_id=request.user.pk, target_label=request.user.username, details=f'Switched workspace to {active_role}')
+        return Response({'user': user_data(request.user, request.session)})
+
+
+class UserRoleAccessView(PortalView):
+    def post(self, request, user_id, action):
+        account.require_superadmin(request.user)
+        token_raw = request.data.get('token')
+        if not token_raw:
+            raise ValidationError('Missing action token.')
+        if action == 'grant-requester':
+            profile = account.grant_requester_to_user(
+                request.user, token_raw, user_id,
+                roll_number=request.data.get('roll_number', ''),
+                contact_number=request.data.get('contact_number', ''),
+                course=request.data.get('course'),
+                branch=request.data.get('branch'),
+                specialization=request.data.get('specialization') or None,
+            )
+            return Response({'detail': 'Requester access granted.', 'requester_id': profile.pk}, status=201)
+        if action == 'revoke-requester':
+            account.revoke_requester_from_user(request.user, token_raw, user_id)
+            return Response({'detail': 'Requester access revoked.'})
+        if action == 'grant-staff':
+            profile = account.grant_staff_to_user(
+                request.user, token_raw, user_id,
+                department=request.data.get('department'),
+                designation=request.data.get('designation', ''),
+            )
+            return Response({'detail': 'Staff access granted.', 'staff_id': profile.pk}, status=201)
+        if action == 'revoke-staff':
+            account.revoke_staff_from_user(request.user, token_raw, user_id)
+            return Response({'detail': 'Staff access revoked.'})
+        raise ValidationError('Unknown role action.')

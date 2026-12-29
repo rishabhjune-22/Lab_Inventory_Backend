@@ -3,7 +3,7 @@ from django.db import transaction, models
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from ..models import Category, Component, Department, ItemType, Operation, Recipient
+from ..models import Category, Component, Department, ItemType, Operation, Recipient, SubCategory
 from .common import log, record_audit
 from ..permissions import components_for, receipt_department, require_component_access, staff_department_id
 
@@ -135,6 +135,9 @@ def _soft_delete_target(user, kind, pk):
     if kind == 'category':
         staff_department_id(user)
         return Category, 'catalog', 'category'
+    if kind == 'sub-category':
+        staff_department_id(user)
+        return SubCategory, 'catalog', 'sub_category'
     if kind == 'recipient':
         staff_department_id(user)
         return Recipient, 'catalog', 'recipient'

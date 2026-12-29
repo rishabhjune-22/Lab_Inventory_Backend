@@ -24,7 +24,7 @@ class DepartmentSplitTests(TestCase):
         self.cse_staff = make_staff('cse-split',department=self.cse)
         self.me_staff = make_staff('me-split',department=self.me)
         self.admin = get_user_model().objects.create_superuser('split-admin',password='Admin-pass-2026')
-        self.owner = submit_requester_signup('Student','SPLIT01','CSE','split@example.test','B.Tech','Student-pass-2026')
+        self.owner = submit_requester_signup('Student','SPLIT01','CSE','split@iitbhilai.ac.in','B.Tech','Student-pass-2026')
         self.led = receive(self.cse_staff,uuid4(),'CSE LED',100)
         self.keyboard = receive(self.cse_staff,uuid4(),'CSE Keyboard',10,unit='units')
         self.tool = receive(self.me_staff,uuid4(),'ME Tool',12,unit='units')

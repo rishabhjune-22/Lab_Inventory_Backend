@@ -26,7 +26,7 @@ class SignupSynchronizationTests(TestCase):
 
     def data(self, **changes):
         return {
-            'full_name': 'Student', 'roll_number': 'ROLL01', 'contact_number': '+91 9876543210', 'email': 'student@example.test',
+            'full_name': 'Student', 'roll_number': 'ROLL01', 'contact_number': '+91 9876543210', 'email': 'student@iitbhilai.ac.in',
             'course': self.mtech.pk, 'branch': self.cse.pk, 'specialization': self.ai.pk,
             'password1': 'Student-pass-2026', 'password2': 'Student-pass-2026', **changes,
         }
@@ -63,10 +63,10 @@ class SignupSynchronizationTests(TestCase):
         self.assertFalse(RequesterProfile.objects.exists())
         self.assertFalse(get_user_model().objects.exists())
         with self.assertRaises(ValidationError):
-            submit_requester_signup('Student', 'ROLL01', self.me, 'student@example.test', self.btech, 'Student-pass-2026')
+            submit_requester_signup('Student', 'ROLL01', self.me, 'student@iitbhilai.ac.in', self.btech, 'Student-pass-2026')
         self.mtech.branches.add(self.cse)
         with self.assertRaises(ValidationError):
-            submit_requester_signup('Student', 'ROLL01', self.cse, 'student@example.test', self.mtech, 'Student-pass-2026', self.thermal)
+            submit_requester_signup('Student', 'ROLL01', self.cse, 'student@iitbhilai.ac.in', self.mtech, 'Student-pass-2026', self.thermal)
         self.assertFalse(get_user_model().objects.exists())
 
     def test_invalid_password_keeps_valid_selection_and_optional_specialization_can_be_empty(self):

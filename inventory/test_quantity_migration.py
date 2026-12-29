@@ -43,7 +43,7 @@ def check_quantity_upgrade():
             profiles = []
             for index, course in enumerate(['B.Tech','b.tech']):
                 student = model('auth','User').create(username=f'student{index}',password='unchanged-student-hash')
-                recipient = model('inventory','Recipient').create(identifier=f'ROLL{index}',full_name='Student',email=f'old{index}@example.test')
+                recipient = model('inventory','Recipient').create(identifier=f'ROLL{index}',full_name='Student',email=f'old{index}@iitbhilai.ac.in')
                 profiles.append(model('accounts','RequesterProfile').create(user_id=student.pk,recipient_id=recipient.pk,full_name='Student',roll_number=f'ROLL{index}',branch='LAB',course=course,email=recipient.email))
             # Cart migration depends on the academic catalog; upgrade it after seeding legacy courses.
             executor = MigrationExecutor(connection)

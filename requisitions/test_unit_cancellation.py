@@ -16,8 +16,8 @@ from .services import cancel_all_requests, cancel_request, cancel_units, create_
 class UnitCancellationTests(TestCase):
     def setUp(self):
         self.staff = make_staff('unit-cancel-staff')
-        self.owner = submit_requester_signup('Student', 'UNIT01', 'CSE', 'unit1@example.test', 'B.Tech', 'Student-pass-2026')
-        self.other = submit_requester_signup('Other', 'UNIT02', 'CSE', 'unit2@example.test', 'B.Tech', 'Student-pass-2026')
+        self.owner = submit_requester_signup('Student', 'UNIT01', 'CSE', 'unit1@iitbhilai.ac.in', 'B.Tech', 'Student-pass-2026')
+        self.other = submit_requester_signup('Other', 'UNIT02', 'CSE', 'unit2@iitbhilai.ac.in', 'B.Tech', 'Student-pass-2026')
         self.led = receive(self.staff, uuid4(), 'Red LED', 100)
         self.keyboard = receive(self.staff, uuid4(), 'Keyboard', 12, unit='units')
         self.request = create_request(self.owner.user, uuid4(), [(self.led.pk,10),(self.keyboard.pk,3)])
@@ -177,7 +177,7 @@ class UnitCancellationTests(TestCase):
 class ConcurrentUnitCancellationTests(TransactionTestCase):
     def test_simultaneous_cancellation_cannot_exceed_requested_units(self):
         staff=make_staff('concurrent-unit-cancel')
-        owner=submit_requester_signup('Student','RACE01','CSE','unitrace@example.test','B.Tech','Student-pass-2026')
+        owner=submit_requester_signup('Student','RACE01','CSE','unitrace@iitbhilai.ac.in','B.Tech','Student-pass-2026')
         component=receive(staff,uuid4(),'Keyboard',5,unit='units')
         request=create_request(owner.user,uuid4(),[(component.pk,5)])
         line=request.lines.get()
@@ -199,7 +199,7 @@ class ConcurrentUnitCancellationTests(TransactionTestCase):
 
     def test_cancellation_racing_issue_never_issues_cancelled_units(self):
         staff=make_staff('cancel-issue-race')
-        owner=submit_requester_signup('Student','RACE02','CSE','unitissuerace@example.test','B.Tech','Student-pass-2026')
+        owner=submit_requester_signup('Student','RACE02','CSE','unitissuerace@iitbhilai.ac.in','B.Tech','Student-pass-2026')
         component=receive(staff,uuid4(),'Red LED',100)
         request=create_request(owner.user,uuid4(),[(component.pk,10)])
         line=request.lines.get()

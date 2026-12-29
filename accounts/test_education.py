@@ -26,7 +26,7 @@ class EducationCatalogTests(TestCase):
     def signup_data(self, **overrides):
         return {
             'full_name': 'Student', 'roll_number': 'ROLL01', 'contact_number': '+91 9876543210', 'branch': self.branch.pk,
-            'email': 'student@example.test', 'course': self.btech.pk, 'specialization': self.ai.pk,
+            'email': 'student@iitbhilai.ac.in', 'course': self.btech.pk, 'specialization': self.ai.pk,
             'password1': 'Student-pass-2026', 'password2': 'Student-pass-2026', **overrides,
         }
 
@@ -63,8 +63,8 @@ class EducationCatalogTests(TestCase):
         self.assertIn('specialization', response.context['form'].errors)
         self.assertFalse(RequesterProfile.objects.exists())
         with self.assertRaises(ValidationError):
-            submit_requester_signup('Student', 'ROLL01', 'CSE', 'student@example.test', self.btech, 'Student-pass-2026', self.robotics)
-        self.assertFalse(get_user_model().objects.filter(email='student@example.test').exists())
+            submit_requester_signup('Student', 'ROLL01', 'CSE', 'student@iitbhilai.ac.in', self.btech, 'Student-pass-2026', self.robotics)
+        self.assertFalse(get_user_model().objects.filter(email='student@iitbhilai.ac.in').exists())
 
     def test_optional_specialization_allows_immediate_signup(self):
         self.assertRedirects(self.client.post(reverse('requester_signup'), self.signup_data(specialization='')), reverse('requester_stock'))
@@ -89,9 +89,9 @@ class EducationCatalogTests(TestCase):
         response = self.client.get(reverse('requester_signup'))
         self.assertNotIn(self.btech, response.context['form'].fields['course'].queryset)
         self.assertNotIn(self.ai.pk, [option['id'] for option in response.context['specialization_options']])
-        rejected = self.client.post(reverse('requester_signup'), self.signup_data(email='fresh@example.test', roll_number='ROLL02'))
+        rejected = self.client.post(reverse('requester_signup'), self.signup_data(email='fresh@iitbhilai.ac.in', roll_number='ROLL02'))
         self.assertIn('course', rejected.context['form'].errors)
-        self.assertFalse(get_user_model().objects.filter(email='fresh@example.test').exists())
+        self.assertFalse(get_user_model().objects.filter(email='fresh@iitbhilai.ac.in').exists())
         self.assertRedirects(self.client.post(reverse('login'), {'username': profile.email, 'password': 'Student-pass-2026'}), reverse('requester_stock'))
 
     def test_duplicate_names_and_specialization_course_changes_are_rejected(self):
@@ -113,7 +113,7 @@ class EducationCatalogTests(TestCase):
         for url in urls:
             self.assertEqual(self.client.get(url).status_code, 302)
         staff = get_user_model().objects.create_user('staff', is_staff=True)
-        requester = submit_requester_signup('Student', 'ROLL01', 'CSE', 'student@example.test', self.btech, 'Student-pass-2026')
+        requester = submit_requester_signup('Student', 'ROLL01', 'CSE', 'student@iitbhilai.ac.in', self.btech, 'Student-pass-2026')
         for user in [staff, requester.user]:
             self.client.force_login(user)
             for url in urls:

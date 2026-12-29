@@ -10,8 +10,10 @@ from .models import (
     EmailLog,
     Event,
     ItemType,
+    ItemTypeImage,
     Operation,
     Recipient,
+    SubCategory,
 )
 
 
@@ -59,6 +61,7 @@ class ComponentAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
         'barcode',
         'department',
         'category',
+        'sub_category',
         'stock_type',
         'available',
         'blocked',
@@ -66,11 +69,11 @@ class ComponentAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
         'minimum_stock_level',
         'location',
     )
-    list_filter = ('stock_type', 'department', 'category')
+    list_filter = ('stock_type', 'department', 'category', 'sub_category')
     search_fields = ('name', 'location', 'description', 'item_type__name', 'item_type__key')
-    list_select_related = ('item_type', 'department', 'category')
+    list_select_related = ('item_type', 'department', 'category', 'sub_category')
     readonly_fields = ('barcode',)
-    autocomplete_fields = ('item_type', 'department', 'category')
+    autocomplete_fields = ('item_type', 'department', 'category', 'sub_category')
 
 
 @admin.register(Borrowing)
@@ -182,3 +185,23 @@ class EmailLogAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
         'requester',
         'dedupe_key',
     )
+
+
+@admin.register(ItemTypeImage)
+class ItemTypeImageAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+    list_display = ('id', 'item_type', 'label', 'image', 'sort_order', 'uploaded_by', 'created_at', 'is_deleted')
+    list_filter = ('is_deleted', 'created_at')
+    search_fields = ('item_type__name', 'label', 'image')
+    list_select_related = ('item_type', 'uploaded_by', 'deleted_by')
+    readonly_fields = ('created_at', 'updated_at', 'deleted_at', 'deleted_by')
+    raw_id_fields = ('item_type', 'uploaded_by')
+
+
+@admin.register(SubCategory)
+class SubCategoryAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+    list_display = ('code', 'name', 'category', 'is_deleted')
+    list_filter = ('category', 'is_deleted')
+    search_fields = ('code', 'name', 'description', 'category__name', 'category__code')
+    list_select_related = ('category', 'deleted_by')
+    readonly_fields = ('deleted_at', 'deleted_by')
+    autocomplete_fields = ('category',)

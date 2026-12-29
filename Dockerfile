@@ -7,7 +7,7 @@ COPY . .
 RUN chmod +x /app/docker-entrypoint.sh \
     && DJANGO_SECRET_KEY=build-only-static-key DJANGO_DB_ENGINE=sqlite3 python manage.py collectstatic --noinput \
     && useradd --create-home --shell /bin/sh appuser \
-    && chown -R appuser:appuser /app
+    && mkdir -p /app/media/item-types && chown -R appuser:appuser /app
 USER appuser
 EXPOSE 8000
 ENTRYPOINT ["/app/docker-entrypoint.sh"]

@@ -12,7 +12,7 @@ class StaffLoginApprovalTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         department = Department.objects.create(name='Login test lab', code='LOGIN')
-        cls.profile = submit_signup('Pending Staff', 'pending@example.test', department, 'Assistant', cls.password)
+        cls.profile = submit_signup('Pending Staff', 'pending@iitbhilai.ac.in', department, 'Assistant', cls.password)
         cls.admin = get_user_model().objects.create_superuser('approval-admin', password=cls.password)
 
     def login_attempt(self, identifier=None, password=None):
@@ -31,12 +31,12 @@ class StaffLoginApprovalTests(TestCase):
         user = self.profile.user
         user.username = 'LabAssistant'
         user.save(update_fields=['username'])
-        for identifier in (' PENDING@EXAMPLE.TEST ', 'labassistant'):
+        for identifier in (' PENDING@IITBHILAI.AC.IN ', 'labassistant'):
             with self.subTest(identifier=identifier):
                 self.assertContains(self.login_attempt(identifier), 'Your staff account is not approved yet.')
 
     def test_wrong_password_or_unknown_user_shows_only_invalid_credentials(self):
-        for identifier in (self.profile.email, 'unknown@example.test'):
+        for identifier in (self.profile.email, 'unknown@iitbhilai.ac.in'):
             with self.subTest(identifier=identifier):
                 response = self.login_attempt(identifier, 'incorrect-password')
                 self.assertContains(response, 'Check your email / username and password.')

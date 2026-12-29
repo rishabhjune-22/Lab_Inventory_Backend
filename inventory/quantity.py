@@ -39,7 +39,7 @@ def event(action, user, component, quantity, **kwargs):
 
 
 @transaction.atomic
-def receive(user, token, name, quantity, department=None, category=None, stock_type='reusable', unit='pcs', location='Lab store', condition='Good', reference=''):
+def receive(user, token, name, quantity, department=None, category=None, sub_category=None, stock_type='reusable', unit='pcs', location='Lab store', condition='Good', reference=''):
     staff_department_id(user)
     validate_positive_int(quantity)
     if quantity > 1000000:
@@ -59,7 +59,7 @@ def receive(user, token, name, quantity, department=None, category=None, stock_t
         item_type.save(update_fields=['is_active', 'is_deleted', 'deleted_at', 'deleted_by', 'name'])
     component, created = Component.objects.get_or_create(
         item_type=item_type, department=department,
-        defaults={'name': name, 'category': category, 'stock_type': stock_type, 'unit': unit, 'location': location},
+        defaults={'name': name, 'category': category, 'sub_category': sub_category, 'stock_type': stock_type, 'unit': unit, 'location': location},
     )
     require_component_access(user, component)
     if component.stock_type != stock_type or component.unit != unit:

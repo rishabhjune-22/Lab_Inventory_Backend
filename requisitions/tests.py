@@ -26,7 +26,7 @@ class RequesterSignupTests(TestCase):
     def data(self, **overrides):
         return {
             'full_name': 'Student Requester', 'roll_number': '2026CS001', 'contact_number': '+91 9876543210', 'branch': self.branch.pk,
-            'email': 'student@example.test', 'course': self.course.pk,
+            'email': 'student@iitbhilai.ac.in', 'course': self.course.pk,
             'password1': 'Requester-pass-2026', 'password2': 'Requester-pass-2026', **overrides,
         }
 
@@ -36,10 +36,10 @@ class RequesterSignupTests(TestCase):
             self.assertContains(response, label)
         self.assertNotIn('department', response.context['form'].fields)
         self.assertNotIn('designation', response.context['form'].fields)
-        response = self.client.post(reverse('requester_signup'), self.data(email='Student@Example.Test', roll_number='2026cs001', is_staff='true', is_superuser='true'))
+        response = self.client.post(reverse('requester_signup'), self.data(email='Student@IITBhilai.Ac.In', roll_number='2026cs001', is_staff='true', is_superuser='true'))
         self.assertRedirects(response, reverse('requester_stock'))
         profile = RequesterProfile.objects.select_related('user', 'recipient').get()
-        self.assertEqual((profile.roll_number, profile.email, profile.branch, profile.course), ('2026CS001', 'student@example.test', 'Computer Science', 'B.Tech'))
+        self.assertEqual((profile.roll_number, profile.email, profile.branch, profile.course), ('2026CS001', 'student@iitbhilai.ac.in', 'Computer Science', 'B.Tech'))
         self.assertTrue(profile.user.is_active)
         self.assertFalse(profile.user.is_staff)
         self.assertFalse(profile.user.is_superuser)
@@ -49,7 +49,7 @@ class RequesterSignupTests(TestCase):
         self.assertFalse(StaffProfile.objects.exists())
         self.assertEqual(profile.recipient.identifier, profile.roll_number)
         self.client.logout()
-        self.assertRedirects(self.client.post(reverse('login'), {'username': 'STUDENT@EXAMPLE.TEST', 'password': 'Requester-pass-2026'}), reverse('requester_stock'))
+        self.assertRedirects(self.client.post(reverse('login'), {'username': 'STUDENT@IITBHILAI.AC.IN', 'password': 'Requester-pass-2026'}), reverse('requester_stock'))
         self.assertRedirects(self.client.get(reverse('inventory')), reverse('requester_stock'))
         self.assertRedirects(self.client.get(reverse('signup')), reverse('requester_stock'))
         self.assertRedirects(self.client.get(reverse('requester_signup')), reverse('requester_stock'))
@@ -57,17 +57,17 @@ class RequesterSignupTests(TestCase):
     def test_signup_rejects_duplicates_and_conflicting_existing_recipient(self):
         self.client.post(reverse('requester_signup'), self.data())
         self.client.logout()
-        for changes in [{'email': 'STUDENT@EXAMPLE.TEST', 'roll_number': 'OTHER'}, {'email': 'other@example.test', 'roll_number': '2026cs001'}]:
+        for changes in [{'email': 'STUDENT@IITBHILAI.AC.IN', 'roll_number': 'OTHER'}, {'email': 'other@iitbhilai.ac.in', 'roll_number': '2026cs001'}]:
             self.assertContains(self.client.post(reverse('requester_signup'), self.data(**changes)), 'already exists')
         self.assertEqual(RequesterProfile.objects.count(), 1)
         self.assertEqual(get_user_model().objects.count(), 1)
         self.assertEqual(Recipient.objects.count(), 1)
-        Recipient.objects.create(identifier='EXISTING', full_name='Existing recipient', email='existing@example.test')
-        self.assertContains(self.client.post(reverse('requester_signup'), self.data(roll_number='EXISTING', email='fresh@example.test')), 'different details')
-        self.assertFalse(get_user_model().objects.filter(email='fresh@example.test').exists())
+        Recipient.objects.create(identifier='EXISTING', full_name='Existing recipient', email='existing@iitbhilai.ac.in')
+        self.assertContains(self.client.post(reverse('requester_signup'), self.data(roll_number='EXISTING', email='fresh@iitbhilai.ac.in')), 'different details')
+        self.assertFalse(get_user_model().objects.filter(email='fresh@iitbhilai.ac.in').exists())
 
     def test_matching_legacy_recipient_can_register_without_replacing_history_identity(self):
-        recipient = Recipient.objects.create(identifier='2026CS001', full_name='Student Requester', email='student@example.test')
+        recipient = Recipient.objects.create(identifier='2026CS001', full_name='Student Requester', email='student@iitbhilai.ac.in')
         self.assertRedirects(self.client.post(reverse('requester_signup'), self.data()), reverse('requester_stock'))
         self.assertEqual(RequesterProfile.objects.get().recipient, recipient)
         self.assertEqual(Recipient.objects.count(), 1)
@@ -80,13 +80,13 @@ class RequesterSignupTests(TestCase):
         self.assertEqual(Client(enforce_csrf_checks=True).post(reverse('requester_signup'), self.data()).status_code, 403)
 
     def test_staff_and_requester_signup_cannot_share_email(self):
-        staff = get_user_model().objects.create_user('existing-staff', email='existing@example.test', is_staff=True)
+        staff = get_user_model().objects.create_user('existing-staff', email='existing@iitbhilai.ac.in', is_staff=True)
         self.assertContains(self.client.post(reverse('requester_signup'), self.data(email=staff.email)), 'already exists')
         self.client.post(reverse('requester_signup'), self.data())
         self.client.logout()
         department = self.department
         self.assertContains(self.client.post(reverse('signup'), {
-            'full_name': 'Requester Pretending Staff', 'email': 'student@example.test', 'department': department.pk,
+            'full_name': 'Requester Pretending Staff', 'email': 'student@iitbhilai.ac.in', 'department': department.pk,
             'designation': 'JTA', 'password1': 'Requester-pass-2026', 'password2': 'Requester-pass-2026',
         }), 'already exists')
         self.assertEqual(RequesterProfile.objects.count(), 1)

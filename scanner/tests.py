@@ -27,7 +27,7 @@ class ScannerAPITests(TestCase):
         self.led=receive(self.staff,uuid4(),'Red LED',100)
         self.keyboard=receive(self.staff,uuid4(),'Keyboard',10,unit='units')
         self.foreign=receive(self.other,uuid4(),'Red LED',9)
-        self.recipient=Recipient.objects.create(identifier='ROLL01',full_name='Student One',email='roll@example.test')
+        self.recipient=Recipient.objects.create(identifier='ROLL01',full_name='Student One',email='roll@iitbhilai.ac.in')
         self.client=Client(enforce_csrf_checks=True)
         self.session=self.login(self.staff)
         self.headers=self.auth_headers(self.session)
@@ -160,7 +160,7 @@ class ScannerAPITests(TestCase):
         self.assertEqual(self.client.get('/api/v1/departments/',**self.auth_headers(new)).status_code,401)
 
     def test_requesters_unapproved_staff_and_unauthenticated_clients_cannot_issue(self):
-        requester=submit_requester_signup('Student','STU01','CSE','student-scan@example.test','B.Tech',self.password)
+        requester=submit_requester_signup('Student','STU01','CSE','student-scan@iitbhilai.ac.in','B.Tech',self.password)
         body={'username':requester.email,'password':self.password,'device_id':'ANDROID-TEST','device_label':'Phone'}
         self.assertEqual(self.post('auth/login/',body,{}).status_code,403)
         self.assertEqual(self.client.get('/api/v1/inventory/components/lookup/',{'barcode':self.led.barcode}).status_code,401)

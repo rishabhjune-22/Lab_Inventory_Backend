@@ -28,3 +28,18 @@ def validate_recipient_id(value):
     if len(cleaned) > 50 or not re.fullmatch(r'[A-Z0-9._/-]+', cleaned):
         raise ValidationError('Enter a valid student roll / employee ID (up to 50 characters).')
     return cleaned
+
+
+INSTITUTE_EMAIL_DOMAIN = 'iitbhilai.ac.in'
+
+
+def validate_institute_email(value, *, allow_any=False):
+    email = (value or '').strip().lower()
+    if not email:
+        raise ValidationError('Enter an email address.')
+    if allow_any:
+        return email
+    parts = email.split('@')
+    if len(parts) != 2 or not parts[0] or parts[1] != INSTITUTE_EMAIL_DOMAIN:
+        raise ValidationError(f'Email address must end with @{INSTITUTE_EMAIL_DOMAIN}.')
+    return email

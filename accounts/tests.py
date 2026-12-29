@@ -20,14 +20,14 @@ class StaffAccountTests(TestCase):
 
     def signup_data(self, **overrides):
         data = {
-            'full_name': 'Lab Assistant', 'email': 'assistant@example.test',
+            'full_name': 'Lab Assistant', 'email': 'assistant@iitbhilai.ac.in',
             'department': self.department.pk, 'designation': 'Junior Technical Assistant',
             'password1': self.password, 'password2': self.password,
         }
         return {**data, **overrides}
 
     def pending_profile(self):
-        return submit_signup('Lab Assistant', 'assistant@example.test', self.department, 'Junior Technical Assistant', self.password)
+        return submit_signup('Lab Assistant', 'assistant@iitbhilai.ac.in', self.department, 'Junior Technical Assistant', self.password)
 
     def test_signup_approval_and_email_signin(self):
         response = self.client.get(reverse('signup'))
@@ -35,12 +35,12 @@ class StaffAccountTests(TestCase):
             self.assertContains(response, label)
         self.assertContains(response, 'Computer Science &amp; Engineering')
         # Submitted role flags cannot bypass approval or create a superadmin.
-        data = self.signup_data(email='Assistant@Example.Test', is_active='true', is_staff='true', is_superuser='true')
+        data = self.signup_data(email='Assistant@IITBhilai.Ac.In', is_active='true', is_staff='true', is_superuser='true')
         self.assertRedirects(self.client.post(reverse('signup'), data), reverse('signup_done'))
         profile = StaffProfile.objects.select_related('user').get()
         user = profile.user
         self.assertEqual((profile.full_name, profile.designation, profile.department), ('Lab Assistant', 'Junior Technical Assistant', self.department))
-        self.assertEqual((profile.email, user.email), ('assistant@example.test', 'assistant@example.test'))
+        self.assertEqual((profile.email, user.email), ('assistant@iitbhilai.ac.in', 'assistant@iitbhilai.ac.in'))
         self.assertTrue(user.check_password(self.password))
         self.assertNotEqual(user.password, self.password)
         self.assertEqual((user.is_active, user.is_staff, user.is_superuser), (False, False, False))
@@ -51,7 +51,7 @@ class StaffAccountTests(TestCase):
         self.assertContains(pending, 'must be approved first')
         self.client.force_login(self.admin)
         panel = self.client.get(reverse('superadmin'))
-        self.assertContains(panel, 'assistant@example.test')
+        self.assertContains(panel, 'assistant@iitbhilai.ac.in')
         self.assertContains(panel, 'Junior Technical Assistant')
         self.assertEqual(panel.context['counts']['pending'], 1)
         self.assertRedirects(self.client.post(reverse('superadmin_review', args=[profile.pk]), {'decision': 'approve', 'notes': 'Verified appointment'}), reverse('superadmin'))
@@ -61,7 +61,7 @@ class StaffAccountTests(TestCase):
         self.assertIsNotNone(profile.reviewed_at)
         self.assertEqual((user.is_active, user.is_staff, user.is_superuser), (True, True, False))
         self.client.logout()
-        response = self.client.post(reverse('login'), {'username': 'ASSISTANT@EXAMPLE.TEST', 'password': self.password})
+        response = self.client.post(reverse('login'), {'username': 'ASSISTANT@IITBHILAI.AC.IN', 'password': self.password})
         self.assertRedirects(response, reverse('inventory'))
         inventory = self.client.get(reverse('inventory'))
         self.assertContains(inventory, 'Lab Assistant')
@@ -128,9 +128,12 @@ class StaffAccountTests(TestCase):
 
     def test_duplicate_email_and_replayed_signup_do_not_create_accounts(self):
         self.client.post(reverse('signup'), self.signup_data())
-        for email in ['assistant@example.test', 'ASSISTANT@EXAMPLE.TEST', 'admin@example.test', 'ADMIN@EXAMPLE.TEST']:
+        for email in ['assistant@iitbhilai.ac.in', 'ASSISTANT@IITBHILAI.AC.IN']:
             response = self.client.post(reverse('signup'), self.signup_data(email=email))
             self.assertContains(response, 'already exists')
+        for email in ['admin@example.test', 'ADMIN@EXAMPLE.TEST']:
+            response = self.client.post(reverse('signup'), self.signup_data(email=email))
+            self.assertContains(response, 'iitbhilai.ac.in')
         self.assertEqual(StaffProfile.objects.count(), 1)
         self.assertEqual(self.User.objects.count(), 2)
         self.assertFalse(StaffProfile.objects.get().user.is_active)
@@ -163,7 +166,7 @@ class StaffAccountTests(TestCase):
         with patch('accounts.services.StaffProfile.objects.create', side_effect=IntegrityError('simulated constraint violation')):
             response = self.client.post(reverse('signup'), self.signup_data())
         self.assertEqual(response.status_code, 200)
-        self.assertFalse(self.User.objects.filter(username='assistant@example.test').exists())
+        self.assertFalse(self.User.objects.filter(username='assistant@iitbhilai.ac.in').exists())
         self.assertFalse(StaffProfile.objects.exists())
 
     def test_only_superadmins_can_review_or_manage_departments(self):
