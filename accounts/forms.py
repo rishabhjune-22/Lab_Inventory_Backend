@@ -40,7 +40,7 @@ class StaffSignupForm(forms.Form):
 
 
 class StaffAuthenticationForm(AuthenticationForm):
-    username = forms.CharField(label='Username or email', max_length=254, widget=forms.TextInput(attrs={'autofocus': True, 'autocomplete': 'username'}), help_text='For example: abhigyats or abhigyats@iitbhilai.ac.in')
+    username = forms.CharField(label='Username or email', max_length=254, widget=forms.TextInput(attrs={'autofocus': True, 'autocomplete': 'username'}))
     error_messages = {
         'invalid_login': 'Unable to sign in. Check your email / username and password.',
         'inactive': 'This account is not active.',

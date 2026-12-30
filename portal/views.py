@@ -17,7 +17,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from accounts import forms as af, services as account
-from accounts.models import StaffProfile, RequesterProfile, AcademicBranch, Course, Specialization
+from accounts.models import StaffProfile, RequesterProfile, AcademicBranch, Course, Specialization, UserSession
 from inventory import forms as cf, quantity_forms as qf, quantity as stock
 from inventory.models import AuditLog, Component, Department, Category, SubCategory, Recipient, Borrowing, Operation, ItemType, ItemTypeImage
 from inventory.permissions import components_for, departments_for, events_for, scope_department_field, scoped, staff_department_id
@@ -55,7 +55,8 @@ def user_data(user, session=None):
             'department': profile.department_id if profile else None,
             'username': user.username, 'department_code': profile.department.code if profile else '',
             'designation': profile.designation if profile else '', 'roll': requester.roll_number if requester else '',
-            'can_reports': account.can_view_reports(user)}
+            'can_reports': account.can_view_reports(user),
+            'must_change_password': account.must_change_password(user)}
 
 
 def component_data(c):
@@ -108,9 +109,34 @@ def request_query(qs):
     return qs.select_related('requester__specialization', 'department', 'handled_by').prefetch_related('lines__component__item_type', 'lines__component__department', 'cancellations__user', 'cancellations__lines__line__component')
 
 
-def page(request, qs, encode, size=30):
-    p = Paginator(qs, size).get_page(request.query_params.get('page'))
-    return {'results': [encode(x) for x in p], 'count': p.paginator.count, 'pages': p.paginator.num_pages, 'page': p.number}
+ALLOWED_PAGE_SIZES = (10, 20, 50, 100)
+
+
+def resolve_page_size(request, default=10):
+    raw = str(request.query_params.get('page_size', '')).strip()
+    if raw.isdigit():
+        val = int(raw)
+        if val in ALLOWED_PAGE_SIZES:
+            return val
+    return default
+
+
+def apply_sort(request, qs, allowed, default_key, default_order='asc', tiebreak='pk'):
+    key = (request.query_params.get('sort') or default_key).strip()
+    if key not in allowed:
+        key = default_key
+    order = (request.query_params.get('order') or default_order).strip().lower()
+    if order not in ('asc', 'desc'):
+        order = default_order
+    field = allowed[key]
+    prefix = '-' if order == 'desc' else ''
+    return qs.order_by(f'{prefix}{field}', f'{prefix}{tiebreak}')
+
+
+def page(request, qs, encode, size=10):
+    actual_size = resolve_page_size(request, default=size)
+    p = Paginator(qs, actual_size).get_page(request.query_params.get('page'))
+    return {'results': [encode(x) for x in p], 'count': p.paginator.count, 'pages': p.paginator.num_pages, 'page': p.number, 'page_size': actual_size}
 
 
 def validate(factory, data):
@@ -216,6 +242,11 @@ class PortalView(APIView):
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
+        if request.user.is_authenticated:
+            account.touch_active_session(request._request)
+            allowed_pw_views = ('SessionView', 'LogoutView', 'ChangePasswordView', 'SelectRoleView', 'SwitchRoleView')
+            if self.__class__.__name__ not in allowed_pw_views and account.must_change_password(request.user):
+                raise PermissionDenied({'detail': 'You must change your temporary password before continuing.', 'code': 'password_change_required'})
         if request.method in ('POST','PATCH','PUT','DELETE') and not isinstance(request.data, dict):
             raise ValidationError('Submit a JSON object.')
 
@@ -270,12 +301,14 @@ class LoginView(PortalView):
         request.session['active_role'] = active_role
         request.session.pop('pending_role_user_id', None)
         request.session.pop('pending_role_at', None)
+        account.register_single_session(user, request._request, active_role)
         record_audit(user, 'auth', 'login', target_type='user', target_id=user.pk, target_label=user.username, details=f'Portal sign-in as {active_role}')
         return Response({'user': user_data(user, request.session), 'csrf': get_token(request)})
 
 
 class LogoutView(PortalView):
     def post(self, request):
+        account.end_current_session(request._request, reason='logout')
         record_audit(request.user, 'auth', 'logout', target_type='user', target_id=request.user.pk, target_label=request.user.username, details='Portal sign-out')
         logout(request._request)
         return Response({'detail': 'Signed out.'})
@@ -296,6 +329,7 @@ class SignupView(PortalView):
         profile = account.submit_requester_signup(data['full_name'], data['roll_number'], data['branch'], data['email'], data['course'], data['password1'], data['specialization'], contact_number=data['contact_number'])
         login(request._request, profile.user, backend='accounts.backends.EmailOrUsernameBackend')
         request.session['active_role'] = 'requester'
+        account.register_single_session(profile.user, request._request, 'requester')
         return Response({'user': user_data(profile.user, request.session), 'csrf': get_token(request)}, status=201)
 
 
@@ -380,7 +414,12 @@ class InventoryView(PortalView):
             if q.upper().startswith('TYP-') and q[4:].isdigit(): cond |= Q(item_type_id=int(q[4:]))
             qs = qs.filter(cond)
         if request.query_params.get('department','').isdigit(): qs = qs.filter(department_id=request.query_params['department'])
-        return Response({**page(request,qs,component_data), 'totals': totals})
+        qs = apply_sort(request, qs, {
+            'name': 'name', 'barcode': 'item_type_id', 'department': 'department__code',
+            'category': 'category__name', 'sub_category': 'sub_category__name',
+            'available': 'available', 'location': 'location', 'stock_type': 'stock_type',
+        }, 'name', 'asc')
+        return Response({**page(request,qs,component_data,10), 'totals': totals})
 
 
 class StockActionView(PortalView):
@@ -415,7 +454,12 @@ class BorrowingsView(PortalView):
         if code:
             if not code.startswith('TYP-') or not code[4:].isdigit(): raise ValidationError('Scan a shared TYP barcode.')
             qs = qs.filter(component__item_type_id=int(code[4:]))
-        return Response(page(request,qs,borrowing_data))
+        qs = apply_sort(request, qs, {
+            'issued_at': 'issued_at', 'due_date': 'due_date',
+            'component': 'component__name', 'roll': 'student_roll',
+            'quantity': 'quantity', 'department': 'component__department__code',
+        }, 'issued_at', 'desc')
+        return Response(page(request,qs,borrowing_data,10))
 
 
 class HistoryView(PortalView):
@@ -426,7 +470,12 @@ class HistoryView(PortalView):
             cond=Q(student_roll__icontains=q)|Q(borrowing__student_roll__icontains=q)|Q(component__name__icontains=q)|Q(recipient__full_name__icontains=q)
             if q.upper().startswith('TYP-') and q[4:].isdigit(): cond |= Q(component__item_type_id=int(q[4:]))
             qs=qs.filter(cond)
-        return Response(page(request,qs,event_data,50))
+        qs = apply_sort(request, qs, {
+            'date': 'created_at', 'component': 'component__name',
+            'action': 'action', 'roll': 'student_roll',
+            'quantity': 'quantity', 'staff': 'staff__username',
+        }, 'date', 'desc')
+        return Response(page(request,qs,event_data,10))
 
 
 class LabelsView(PortalView):
@@ -453,7 +502,13 @@ class CatalogView(PortalView):
         def encode(x):
             data=model_to_dict(x)
             return {'id': x.pk, 'label': str(x), 'fields': {k: [v.pk for v in value] if isinstance(value,list) and value and hasattr(value[0],'pk') else value for k,value in data.items()}}
-        return Response(encode(form.instance) if pk else page(request,qs.order_by('pk'),encode))
+        if pk: return Response(encode(form.instance))
+        field_names = {f.name for f in qs.model._meta.fields}
+        sort_map = {k: k for k in ('name', 'code', 'barcode', 'identifier', 'full_name', 'email', 'created_at', 'pk') if k in field_names}
+        sort_map.setdefault('id', 'pk')
+        default_k = 'name' if 'name' in sort_map else ('full_name' if 'full_name' in sort_map else 'id')
+        qs = apply_sort(request, qs, sort_map, default_k, 'asc')
+        return Response(page(request,qs,encode,10))
     def post(self, request, kind, pk=None, payload=None):
         factory=lambda v: catalog_form(kind,request.user,v,pk)
         s=FormSerializer(data=request.data if payload is None else payload,context={'factory':factory}); s.is_valid(raise_exception=True)
@@ -521,7 +576,12 @@ class RequestsView(PortalView):
         if status!='all': qs=qs.filter(status=status)
         q=request.query_params.get('q','').strip()
         if q: qs=qs.filter(Q(requester__roll_number__icontains=q)|Q(requester__full_name__icontains=q)|Q(requester__email__icontains=q))
-        result=page(request,request_query(qs),request_data,20)
+        qs = apply_sort(request, request_query(qs), {
+            'date': 'created_at', 'status': 'status',
+            'requester': 'requester__full_name', 'roll': 'requester__roll_number',
+            'department': 'department__code',
+        }, 'date', 'desc')
+        result=page(request,qs,request_data,10)
         if is_req_mode:
             result['pending_count']=StockRequest.objects.filter(requester=requests.requester_profile(request.user),status='pending').count()
         return Response(result)
@@ -571,7 +631,11 @@ class StaffView(PortalView):
                     'review_notes':p.review_notes,'reviewed_at':p.reviewed_at,'reviewed_by':(p.reviewed_by.get_full_name() or p.reviewed_by.username) if p.reviewed_by_id else '',
                     'history':[{'action':a.get_action_display(),'date':a.created_at,'notes':a.notes,'actor':(a.actor.get_full_name() or a.actor.username) if a.actor_id else 'Historical review'} for a in p.account_actions.all()]}
         unassigned=get_user_model().objects.filter(is_staff=True,staff_profile__isnull=True,is_active=True)
-        return Response({**page(request,qs,encode,25),'counts':{**{v:StaffProfile.objects.filter(is_deleted=False,status=v).count() for v in StaffProfile.Status.values},'departments':Department.objects.filter(is_deleted=False).count()},
+        qs = apply_sort(request, qs, {
+            'requested_at': 'requested_at', 'name': 'full_name', 'email': 'email',
+            'department': 'department__code', 'designation': 'designation', 'status': 'status',
+        }, 'requested_at', 'desc')
+        return Response({**page(request,qs,encode,10),'counts':{**{v:StaffProfile.objects.filter(is_deleted=False,status=v).count() for v in StaffProfile.Status.values},'departments':Department.objects.filter(is_deleted=False).count()},
                          'active_count':StaffProfile.objects.filter(is_deleted=False,status='approved',user__is_active=True).count(),
                          'inactive_count':StaffProfile.objects.filter(is_deleted=False,status='approved',user__is_active=False).count(),
                          'unassigned':[{'id':u.pk,'name':u.get_full_name() or u.username,'username':u.username,'email':u.email,'active':u.is_active,'superuser':u.is_superuser} for u in unassigned]})
@@ -631,7 +695,7 @@ class CatalogOverviewView(PortalView):
             'archived_item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'deleted_at':t.deleted_at} for t in ItemType.objects.filter(is_deleted=True).order_by('-deleted_at','name')],
             'categories':list(Category.objects.filter(is_deleted=False).values('id','name','code','description')),
             'sub_categories':[{'id':s.pk,'category_id':s.category_id,'category_name':s.category.name,'name':s.name,'code':s.code,'description':s.description} for s in SubCategory.objects.filter(is_deleted=False,category__is_deleted=False).select_related('category')],
-            'recipients':page(request,recipients,lambda r:{'id':r.pk,'identifier':r.identifier,'name':r.full_name,'email':r.email,'department':r.department.code if r.department_id else '—'}),
+            'recipients':page(request,apply_sort(request,recipients,{'identifier':'identifier','name':'full_name','email':'email','department':'department__code'},'identifier','asc'),lambda r:{'id':r.pk,'identifier':r.identifier,'name':r.full_name,'email':r.email,'department':r.department.code if r.department_id else '—'},10),
         }
         if request.user.is_superuser:
             result.update(
@@ -685,7 +749,11 @@ class AuditLogView(PortalView):
                 'details': entry.details,
                 'ip_address': entry.ip_address or '',
             }
-        return Response({**page(request, qs, encode, 50), 'counts': counts})
+        qs = apply_sort(request, qs, {
+            'date': 'created_at', 'actor': 'actor_name', 'category': 'category',
+            'action': 'action', 'department': 'department_code', 'target': 'target_label',
+        }, 'date', 'desc')
+        return Response({**page(request, qs, encode, 10), 'counts': counts})
 
 
 def _portal_web_scan_payload(ws):
@@ -871,7 +939,11 @@ class RequestersView(PortalView):
             'active': base.filter(user__is_active=True).count(),
             'inactive': base.filter(user__is_active=False).count(),
         }
-        return Response({**page(request, qs, requester_data), 'counts': counts})
+        qs = apply_sort(request, qs, {
+            'created_at': 'created_at', 'name': 'full_name', 'roll_number': 'roll_number',
+            'email': 'email', 'course': 'course', 'branch': 'branch',
+        }, 'created_at', 'desc')
+        return Response({**page(request, qs, requester_data, 10), 'counts': counts})
 
     def post(self, request):
         account.require_superadmin(request.user)
@@ -932,9 +1004,27 @@ class ReportsView(PortalView):
     def get(self, request):
         from inventory.services.reports import build_reports_data
         rows, summary, meta = build_reports_data(request.user, request.query_params)
+        sort_key = (request.query_params.get('sort') or 'issued_at').strip()
+        sort_order = (request.query_params.get('order') or 'desc').strip().lower()
+        sort_fields = {
+            'issued_at': lambda r: str(r.get('issued_at') or ''),
+            'component_name': lambda r: str(r.get('component_name') or '').lower(),
+            'department_code': lambda r: str(r.get('department_code') or '').lower(),
+            'category': lambda r: str(r.get('category') or '').lower(),
+            'sub_category': lambda r: str(r.get('sub_category') or '').lower(),
+            'roll': lambda r: str(r.get('roll') or '').lower(),
+            'name': lambda r: str(r.get('name') or '').lower(),
+            'quantity': lambda r: r.get('quantity') or 0,
+            'returned': lambda r: r.get('returned') or 0,
+            'outstanding': lambda r: r.get('outstanding') or 0,
+            'due_date': lambda r: str(r.get('due_date') or ''),
+            'status': lambda r: str(r.get('status') or '').lower(),
+        }
+        if sort_key in sort_fields:
+            rows = sorted(rows, key=sort_fields[sort_key], reverse=(sort_order == 'desc'))
         raw_page = str(request.query_params.get('page', '1'))
         page_num = max(1, int(raw_page)) if raw_page.isdigit() else 1
-        size = 50
+        size = resolve_page_size(request, default=10)
         paginator = Paginator(rows, size)
         cur = paginator.get_page(page_num)
         return Response({
@@ -942,6 +1032,7 @@ class ReportsView(PortalView):
             'count': paginator.count,
             'pages': paginator.num_pages,
             'page': cur.number,
+            'page_size': size,
             'summary': summary,
             'meta': meta,
         })
@@ -1189,6 +1280,7 @@ class SelectRoleView(PortalView):
         request.session['active_role'] = active_role
         request.session.pop('pending_role_user_id', None)
         request.session.pop('pending_role_at', None)
+        account.register_single_session(user, request._request, active_role)
         record_audit(user, 'auth', 'login', target_type='user', target_id=user.pk, target_label=user.username, details=f'Portal sign-in as {active_role}')
         return Response({'user': user_data(user, request.session), 'csrf': get_token(request)})
 
@@ -1204,6 +1296,8 @@ class SwitchRoleView(PortalView):
         else:
             return Response({'detail': 'You do not have access to the selected workspace role.'}, status=403)
         request.session['active_role'] = active_role
+        if request.session.session_key:
+            UserSession.objects.filter(session_key=request.session.session_key, ended_at__isnull=True).update(active_role=active_role, last_seen_at=timezone.now())
         record_audit(request.user, 'auth', 'role_switch', target_type='user', target_id=request.user.pk, target_label=request.user.username, details=f'Switched workspace to {active_role}')
         return Response({'user': user_data(request.user, request.session)})
 
@@ -1238,3 +1332,171 @@ class UserRoleAccessView(PortalView):
             account.revoke_staff_from_user(request.user, token_raw, user_id)
             return Response({'detail': 'Staff access revoked.'})
         raise ValidationError('Unknown role action.')
+
+
+class ActiveSessionsView(PortalView):
+    def get(self, request):
+        account.require_superadmin(request.user)
+        account.sync_expired_sessions()
+        base = UserSession.objects.filter(ended_at__isnull=True, is_deleted=False).select_related('user')
+        counts = {
+            'all': base.count(),
+            'superadmin': base.filter(active_role='superadmin').count(),
+            'staff': base.filter(active_role='staff').count(),
+            'requester': base.filter(active_role='requester').count(),
+        }
+        qs = base
+        role = (request.query_params.get('role') or 'all').strip().lower()
+        if role in ('superadmin', 'staff', 'requester'):
+            qs = qs.filter(active_role=role)
+        q = (request.query_params.get('q') or '').strip()
+        if q:
+            qs = qs.filter(
+                Q(user__username__icontains=q)
+                | Q(user__first_name__icontains=q)
+                | Q(user__last_name__icontains=q)
+                | Q(user__email__icontains=q)
+                | Q(ip_address__icontains=q)
+                | Q(device_label__icontains=q)
+            )
+        qs = apply_sort(request, qs, {
+            'last_seen_at': 'last_seen_at',
+            'logged_in_at': 'logged_in_at',
+            'name': 'user__first_name',
+            'username': 'user__username',
+            'role': 'active_role',
+            'ip': 'ip_address',
+        }, 'last_seen_at', 'desc')
+        current_key = request.session.session_key or ''
+        def encode(s):
+            return {
+                'id': s.pk,
+                'user_id': s.user_id,
+                'name': s.user.get_full_name() or s.user.username,
+                'username': s.user.username,
+                'email': s.user.email or '',
+                'active_role': s.active_role or ('superadmin' if s.user.is_superuser else 'staff' if s.user.is_staff else 'requester'),
+                'ip_address': s.ip_address or '—',
+                'device_label': s.device_label or 'Unknown device',
+                'logged_in_at': s.logged_in_at,
+                'last_seen_at': s.last_seen_at,
+                'is_current': bool(current_key and s.session_key == current_key),
+            }
+        return Response({**page(request, qs, encode, 10), 'counts': counts})
+
+
+class ForceLogoutSessionView(PortalView):
+    def post(self, request, pk):
+        account.require_superadmin(request.user)
+        d = validate(cf.ActionForm, request.data)
+        us = account.force_logout_session(request.user, d['token'], pk, current_session_key=request.session.session_key or '')
+        return Response({'detail': f'{us.user.get_full_name() or us.user.username} has been signed out.'})
+
+
+class AdminResetPasswordView(PortalView):
+    def post(self, request, user_id):
+        account.require_superadmin(request.user)
+        token_raw = request.data.get('token')
+        if not token_raw:
+            raise ValidationError('Missing action token.')
+        mode = (request.data.get('mode') or 'random').strip().lower()
+        new_pw = request.data.get('new_password') or ''
+        must_change = request.data.get('must_change', True)
+        res = account.admin_reset_password(
+            request.user, token_raw, user_id,
+            mode=mode, new_password=new_pw, must_change=must_change,
+        )
+        u = res['user']
+        msg = (
+            f'Temporary password generated for {u.get_full_name() or u.username}.'
+            if mode == 'random'
+            else f'Password updated for {u.get_full_name() or u.username}.'
+        )
+        return Response({
+            'detail': msg,
+            'mode': res['mode'],
+            'temporary_password': res['temporary_password'],
+            'must_change_password': res['must_change_password'],
+            'user_name': u.get_full_name() or u.username,
+            'email': u.email or u.username,
+        })
+
+
+class ChangePasswordView(PortalView):
+    def post(self, request):
+        from django.contrib.auth import update_session_auth_hash
+        is_forced = account.must_change_password(request.user)
+        account.complete_password_change(
+            request.user,
+            request.data.get('new_password1', ''),
+            request.data.get('new_password2', ''),
+            current_password=request.data.get('current_password'),
+            require_current=not is_forced,
+        )
+        update_session_auth_hash(request._request, request.user)
+        return Response({
+            'detail': 'Password updated successfully.',
+            'user': user_data(request.user, request.session),
+        })
+
+
+class SendBorrowingReminderView(PortalView):
+    def post(self, request, pk):
+        from inventory.services.emails import send_manual_return_reminder_email
+        from inventory.models import EmailLog
+        if not (request.user.is_staff or request.user.is_superuser):
+            raise PermissionDenied('Only staff or superadmins can send return reminders.')
+        d = validate(cf.ActionForm, request.data)
+        qs = scoped(request.user, Borrowing.objects.select_related('component', 'component__item_type', 'component__department', 'recipient'), 'component__department_id')
+        borrowing = get_object_or_404(qs, pk=pk)
+        if borrowing.closed_at is not None or borrowing.outstanding <= 0:
+            raise ValidationError('This borrowing is already closed.')
+        Operation.objects.create(token=d['token'])
+        log = send_manual_return_reminder_email(borrowing, sent_by=request.user)
+        if log is None:
+            return Response({'detail': 'No email address is linked to this borrower.'}, status=400)
+        record_audit(
+            request.user, 'stock', 'manual_return_reminder',
+            target_type='borrowing', target_id=borrowing.pk,
+            target_label=f'{borrowing.component.name} ({borrowing.student_roll})',
+            department=borrowing.component.department,
+            details=f'Status: {log.status} -> {log.recipient_email}' + (f' ({log.error[:120]})' if log.error else ''),
+        )
+        if log.status == EmailLog.Status.SENT:
+            return Response({'status': 'sent', 'email': log.recipient_email, 'detail': f'Return reminder sent to {log.recipient_email}.'})
+        if log.status == EmailLog.Status.SKIPPED:
+            return Response({'status': 'skipped', 'email': log.recipient_email, 'detail': log.error or 'Email credentials are not configured.'}, status=502)
+        return Response({'status': 'failed', 'email': log.recipient_email, 'detail': f'Email failed: {log.error}'}, status=502)
+
+
+class SendTempPasswordEmailView(PortalView):
+    def post(self, request, user_id):
+        from inventory.services.emails import send_temp_password_email
+        from inventory.models import EmailLog
+        account.require_superadmin(request.user)
+        token_raw = request.data.get('token')
+        temp_pw = request.data.get('temporary_password') or ''
+        if not token_raw:
+            raise ValidationError('Missing action token.')
+        if not temp_pw:
+            raise ValidationError('Missing temporary password.')
+        target = get_object_or_404(get_user_model(), pk=user_id)
+        if not target.email:
+            return Response({'detail': 'This user account has no email address.'}, status=400)
+        if not account.must_change_password(target) or not target.check_password(temp_pw):
+            raise ValidationError('This temporary password is no longer active for the user. Generate a new one first.')
+        Operation.objects.create(token=token_raw)
+        log = send_temp_password_email(target, temp_pw, sent_by=request.user)
+        if log is None:
+            return Response({'detail': 'This user account has no email address.'}, status=400)
+        record_audit(
+            request.user, 'admin', 'temp_password_emailed',
+            target_type='user', target_id=target.pk,
+            target_label=f'{target.get_full_name() or target.username} ({target.email})',
+            details=f'Status: {log.status}' + (f' ({log.error[:120]})' if log.error else ''),
+        )
+        if log.status == EmailLog.Status.SENT:
+            return Response({'status': 'sent', 'email': log.recipient_email, 'detail': f'Temporary password emailed to {log.recipient_email}.'})
+        if log.status == EmailLog.Status.SKIPPED:
+            return Response({'status': 'skipped', 'email': log.recipient_email, 'detail': log.error or 'Email credentials are not configured.'}, status=502)
+        return Response({'status': 'failed', 'email': log.recipient_email, 'detail': f'Email failed: {log.error}'}, status=502)

@@ -109,13 +109,16 @@ def manage_staff_account(admin, profile_id, action, token, notes=''):
     return profile
 
 
-def revoke_user_sessions(user):
+def revoke_user_sessions(user, reason='revoked'):
     from django.contrib.sessions.models import Session
     from scanner.models import ScannerSession
+    from .models import UserSession
+    now = timezone.now()
     ScannerSession.objects.filter(device__user=user, active=True).update(active=False)
-    for session in Session.objects.filter(expire_date__gt=timezone.now()).iterator():
+    for session in Session.objects.filter(expire_date__gt=now).iterator():
         if str(session.get_decoded().get('_auth_user_id')) == str(user.pk):
             session.delete()
+    UserSession.objects.filter(user=user, ended_at__isnull=True, is_deleted=False).update(ended_at=now, ended_reason=reason)
 
 
 @transaction.atomic
@@ -707,5 +710,328 @@ def revoke_staff_from_user(admin, token, user_id):
         target_type='user', target_id=user.pk,
         target_label=f'{user.get_full_name() or user.username} ({user.email})',
         details='Revoked staff access (preserved requester access if present)',
+    )
+    return user
+
+
+def parse_device_label(user_agent):
+    ua = (user_agent or '').strip()
+    if not ua:
+        return 'Unknown device'
+    low = ua.lower()
+    if 'okhttp' in low or 'labscanner' in low or 'iitbhilai' in low:
+        return 'Mobile Scanner App'
+    if 'edg/' in low:
+        browser = 'Edge'
+    elif 'opr/' in low or 'opera' in low:
+        browser = 'Opera'
+    elif 'chrome/' in low and 'chromium' not in low:
+        browser = 'Chrome'
+    elif 'firefox/' in low:
+        browser = 'Firefox'
+    elif 'safari/' in low:
+        browser = 'Safari'
+    elif 'curl/' in low:
+        browser = 'curl'
+    else:
+        browser = 'Browser'
+    if 'android' in low:
+        os_name = 'Android'
+    elif 'iphone' in low or 'ipad' in low:
+        os_name = 'iOS'
+    elif 'windows' in low:
+        os_name = 'Windows'
+    elif 'mac os x' in low or 'macintosh' in low:
+        os_name = 'macOS'
+    elif 'linux' in low:
+        os_name = 'Linux'
+    else:
+        os_name = ''
+    return f'{browser} · {os_name}' if os_name else browser
+
+
+def register_single_session(user, request, active_role=''):
+    # Ensure only one active web session exists per user; terminate any previous sessions.
+    from django.contrib.sessions.models import Session
+    from inventory.services.common import extract_client_ip
+    from .models import UserSession
+
+    if not request.session.session_key:
+        request.session.save()
+    current_key = request.session.session_key
+    now = timezone.now()
+
+    # 1. End any previously tracked sessions for this user
+    prev_qs = UserSession.objects.filter(
+        user=user, ended_at__isnull=True, is_deleted=False,
+    ).exclude(session_key=current_key)
+    prev_keys = list(prev_qs.values_list('session_key', flat=True))
+    if prev_keys:
+        Session.objects.filter(session_key__in=prev_keys).delete()
+        prev_qs.update(ended_at=now, ended_reason='new_login')
+
+    # 2. Also remove any untracked/legacy Django sessions belonging to this user
+    extra_removed = 0
+    for session in Session.objects.filter(expire_date__gt=now).exclude(session_key=current_key).iterator():
+        if str(session.get_decoded().get('_auth_user_id')) == str(user.pk):
+            session.delete()
+            extra_removed += 1
+
+    replaced = len(prev_keys) + extra_removed
+    ip_addr = extract_client_ip(request) or ''
+    ua = (request.META.get('HTTP_USER_AGENT') or '')[:300]
+    device = parse_device_label(ua)
+    resolved_role = active_role or effective_role(user, request.session)
+
+    us, _ = UserSession.objects.update_or_create(
+        session_key=current_key,
+        defaults={
+            'user': user,
+            'active_role': resolved_role,
+            'ip_address': ip_addr,
+            'user_agent': ua,
+            'device_label': device,
+            'logged_in_at': now,
+            'last_seen_at': now,
+            'ended_at': None,
+            'ended_reason': '',
+            'is_deleted': False,
+            'deleted_at': None,
+            'deleted_by': None,
+        },
+    )
+    if replaced:
+        record_audit(
+            user, 'auth', 'session_replaced',
+            target_type='user', target_id=user.pk,
+            target_label=f'{user.get_full_name() or user.username} ({user.email or user.username})',
+            details=f'Force-logged out {replaced} previous session(s) due to new sign-in from {ip_addr or "unknown IP"} ({device})',
+        )
+    return us
+
+
+def end_current_session(request, reason='logout'):
+    from .models import UserSession
+    key = request.session.session_key
+    if key:
+        UserSession.objects.filter(session_key=key, ended_at__isnull=True).update(
+            ended_at=timezone.now(), ended_reason=reason,
+        )
+
+
+def touch_active_session(request):
+    # Throttle last_seen_at updates to once per 60s and auto-track pre-existing sessions.
+    from datetime import timedelta
+    from inventory.services.common import extract_client_ip
+    from .models import UserSession
+
+    user = getattr(request, 'user', None)
+    if not user or not user.is_authenticated:
+        return
+    key = request.session.session_key
+    if not key:
+        return
+    now = timezone.now()
+    us = UserSession.objects.filter(session_key=key, is_deleted=False).first()
+    if us is None:
+        ua = (request.META.get('HTTP_USER_AGENT') or '')[:300]
+        UserSession.objects.update_or_create(
+            session_key=key,
+            defaults={
+                'user': user,
+                'active_role': effective_role(user, request.session),
+                'ip_address': extract_client_ip(request) or '',
+                'user_agent': ua,
+                'device_label': parse_device_label(ua),
+                'logged_in_at': now,
+                'last_seen_at': now,
+                'ended_at': None,
+                'ended_reason': '',
+            },
+        )
+        return
+    if us.ended_at is not None:
+        return
+    if now - us.last_seen_at >= timedelta(seconds=60):
+        UserSession.objects.filter(pk=us.pk).update(
+            last_seen_at=now,
+            active_role=effective_role(user, request.session),
+        )
+
+
+def sync_expired_sessions():
+    # Mark tracked sessions whose Django Session row expired or was removed.
+    from django.contrib.sessions.models import Session
+    from .models import UserSession
+
+    now = timezone.now()
+    open_rows = list(
+        UserSession.objects.filter(ended_at__isnull=True, is_deleted=False).values_list('pk', 'session_key')
+    )
+    if not open_rows:
+        return
+    keys = [k for _, k in open_rows]
+    live_keys = set(
+        Session.objects.filter(session_key__in=keys, expire_date__gt=now).values_list('session_key', flat=True)
+    )
+    expired_ids = [pk for pk, k in open_rows if k not in live_keys]
+    if expired_ids:
+        UserSession.objects.filter(pk__in=expired_ids).update(ended_at=now, ended_reason='expired')
+
+
+@transaction.atomic
+def force_logout_session(admin, token, session_id, current_session_key=''):
+    from django.contrib.sessions.models import Session
+    from inventory.models import Operation
+    from .models import UserSession
+
+    require_superadmin(admin)
+    Operation.objects.create(token=token)
+    us = UserSession.objects.select_for_update().select_related('user').filter(pk=session_id, is_deleted=False).first()
+    if us is None:
+        raise ValidationError('Session record not found.')
+    if current_session_key and us.session_key == current_session_key:
+        raise ValidationError('Use Sign out to end your own current session.')
+    if us.ended_at is not None:
+        return us
+    Session.objects.filter(session_key=us.session_key).delete()
+    us.ended_at = timezone.now()
+    us.ended_reason = 'admin_force_logout'
+    us.save(update_fields=['ended_at', 'ended_reason'])
+    record_audit(
+        admin, 'admin', 'session_force_logout',
+        target_type='user', target_id=us.user_id,
+        target_label=f'{us.user.get_full_name() or us.user.username} ({us.user.email or us.user.username})',
+        details=f'Force-logged out {us.active_role or "user"} session from {us.ip_address or "unknown IP"} ({us.device_label})',
+    )
+    return us
+
+
+def generate_temp_password(length=12):
+    import secrets
+    upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+    lower = 'abcdefghjkmnpqrstuvwxyz'
+    digits = '23456789'
+    symbols = '!@#$%&*'
+    alphabet = upper + lower + digits + symbols
+    length = max(10, int(length))
+    chars = [
+        secrets.choice(upper),
+        secrets.choice(lower),
+        secrets.choice(digits),
+        secrets.choice(symbols),
+    ] + [secrets.choice(alphabet) for _ in range(length - 4)]
+    secrets.SystemRandom().shuffle(chars)
+    return ''.join(chars)
+
+
+def must_change_password(user):
+    from .models import PasswordSecurity
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    return PasswordSecurity.objects.filter(user=user, must_change_password=True, is_deleted=False).exists()
+
+
+@transaction.atomic
+def admin_reset_password(admin, token, user_id, mode='random', new_password='', must_change=True):
+    from django.contrib.auth import password_validation
+    from inventory.models import Operation
+    from .models import PasswordSecurity
+
+    require_superadmin(admin)
+    Operation.objects.create(token=token)
+    User = get_user_model()
+    target = User.objects.select_for_update().filter(pk=user_id).first()
+    if target is None:
+        raise ValidationError('User account not found.')
+    if target.pk == admin.pk:
+        raise ValidationError('Use your own password change flow to update your current superadmin account.')
+
+    mode = (mode or 'random').strip().lower()
+    if mode not in ('random', 'custom'):
+        raise ValidationError('Choose either random temporary password or custom password.')
+
+    if mode == 'random':
+        chosen_pw = generate_temp_password(12)
+        force_change = True
+    else:
+        chosen_pw = new_password or ''
+        if not chosen_pw:
+            raise ValidationError('Enter a new password.')
+        password_validation.validate_password(chosen_pw, target)
+        force_change = bool(must_change)
+
+    target.set_password(chosen_pw)
+    target.save(update_fields=['password'])
+
+    now = timezone.now()
+    PasswordSecurity.objects.update_or_create(
+        user=target,
+        defaults={
+            'must_change_password': force_change,
+            'temp_password_set_at': now if force_change else None,
+            'temp_password_set_by': admin if force_change else None,
+            'password_changed_at': now,
+            'is_deleted': False,
+            'deleted_at': None,
+            'deleted_by': None,
+        },
+    )
+
+    # Terminate any active sessions so the user must sign in with the new password
+    revoke_user_sessions(target, reason='password_reset')
+
+    record_audit(
+        admin, 'admin', 'password_reset',
+        target_type='user', target_id=target.pk,
+        target_label=f'{target.get_full_name() or target.username} ({target.email or target.username})',
+        details=f'Reset password (mode={mode}, must_change={force_change})',
+    )
+    return {
+        'user': target,
+        'mode': mode,
+        'temporary_password': chosen_pw if mode == 'random' else None,
+        'must_change_password': force_change,
+    }
+
+
+@transaction.atomic
+def complete_password_change(user, new_password1, new_password2, current_password=None, require_current=False):
+    from django.contrib.auth import password_validation
+    from .models import PasswordSecurity
+
+    if not user or not user.is_authenticated:
+        raise PermissionDenied('Sign in to change your password.')
+    if require_current and (not current_password or not user.check_password(current_password)):
+        raise ValidationError('Current password is incorrect.')
+    if not new_password1 or not new_password2:
+        raise ValidationError('Enter and confirm your new password.')
+    if new_password1 != new_password2:
+        raise ValidationError('The new passwords do not match.')
+    if user.check_password(new_password1):
+        raise ValidationError('Choose a new password different from your current temporary password.')
+    password_validation.validate_password(new_password1, user)
+
+    user.set_password(new_password1)
+    user.save(update_fields=['password'])
+
+    now = timezone.now()
+    PasswordSecurity.objects.update_or_create(
+        user=user,
+        defaults={
+            'must_change_password': False,
+            'temp_password_set_at': None,
+            'temp_password_set_by': None,
+            'password_changed_at': now,
+            'is_deleted': False,
+            'deleted_at': None,
+            'deleted_by': None,
+        },
+    )
+    record_audit(
+        user, 'auth', 'password_changed',
+        target_type='user', target_id=user.pk,
+        target_label=f'{user.get_full_name() or user.username} ({user.email or user.username})',
+        details='User set a new password',
     )
     return user

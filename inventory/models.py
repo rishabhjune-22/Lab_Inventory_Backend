@@ -282,6 +282,8 @@ class EmailLog(models.Model):
         DUE_REMINDER_5D = 'due_reminder_5d', 'Return reminder (5 days left)'
         DUE_REMINDER_TODAY = 'due_reminder_today', 'Return reminder (due today)'
         RETURN_SUCCESS = 'return_success', 'Return successful'
+        MANUAL_REMINDER = 'manual_reminder', 'Return reminder (manual)'
+        TEMP_PASSWORD = 'temp_password', 'Temporary password'
     is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_emaillogs')

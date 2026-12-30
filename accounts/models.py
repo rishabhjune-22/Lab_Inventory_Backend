@@ -131,3 +131,47 @@ class AcademicBranch(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class UserSession(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='tracked_sessions')
+    session_key = models.CharField(max_length=40, unique=True, db_index=True)
+    active_role = models.CharField(max_length=20, blank=True, default='')
+    ip_address = models.CharField(max_length=64, blank=True, default='')
+    user_agent = models.CharField(max_length=300, blank=True, default='')
+    device_label = models.CharField(max_length=120, blank=True, default='')
+    logged_in_at = models.DateTimeField(default=timezone.now, db_index=True)
+    last_seen_at = models.DateTimeField(default=timezone.now, db_index=True)
+    ended_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    ended_reason = models.CharField(max_length=40, blank=True, default='')
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_user_sessions')
+
+    class Meta:
+        ordering = ['-last_seen_at', '-pk']
+
+    def __str__(self):
+        state = 'Active' if self.ended_at is None else f'Ended ({self.ended_reason or "closed"})'
+        return f'{self.user} [{self.active_role or "user"}] · {state}'
+
+
+class PasswordSecurity(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='password_security')
+    must_change_password = models.BooleanField(default=False, db_default=False, db_index=True)
+    temp_password_set_at = models.DateTimeField(null=True, blank=True)
+    temp_password_set_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name='issued_temp_passwords',
+    )
+    password_changed_at = models.DateTimeField(null=True, blank=True)
+    is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
+    deleted_at = models.DateTimeField(null=True, blank=True)
+    deleted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_password_securities',
+    )
+
+    class Meta:
+        verbose_name_plural = 'Password security states'
+
+    def __str__(self):
+        return f'{self.user} · {"Temp password (must change)" if self.must_change_password else "Normal"}'

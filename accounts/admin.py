@@ -8,6 +8,8 @@ from .models import (
     Specialization,
     StaffAccountAction,
     StaffProfile,
+    PasswordSecurity,
+    UserSession,
 )
 
 
@@ -119,3 +121,39 @@ class SpecializationAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
     list_select_related = ('course', 'academic_branch', 'deleted_by')
     readonly_fields = ('deleted_at', 'deleted_by')
     autocomplete_fields = ('course', 'academic_branch')
+
+
+@admin.register(UserSession)
+class UserSessionAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+    list_display = ('user', 'active_role', 'ip_address', 'device_label', 'logged_in_at', 'last_seen_at', 'ended_at', 'ended_reason', 'is_deleted')
+    list_filter = ('active_role', 'ended_reason', 'is_deleted')
+    search_fields = ('user__username', 'user__email', 'user__first_name', 'ip_address', 'device_label')
+    list_select_related = ('user', 'deleted_by')
+    readonly_fields = ('user', 'session_key', 'active_role', 'ip_address', 'user_agent', 'device_label', 'logged_in_at', 'last_seen_at', 'ended_at', 'ended_reason', 'deleted_at', 'deleted_by')
+    actions = ['force_logout_selected']
+
+    @admin.action(description='Force logout selected active sessions')
+    def force_logout_selected(self, request, queryset):
+        from django.contrib.sessions.models import Session
+        from .services import force_logout_session
+        import uuid
+        count = 0
+        current_key = request.session.session_key or ''
+        for us in queryset.filter(ended_at__isnull=True, is_deleted=False):
+            if us.session_key == current_key:
+                continue
+            try:
+                force_logout_session(request.user, uuid.uuid4(), us.pk, current_session_key=current_key)
+                count += 1
+            except Exception:
+                Session.objects.filter(session_key=us.session_key).delete()
+        self.message_user(request, f'Force-logged out {count} active session(s).')
+
+
+@admin.register(PasswordSecurity)
+class PasswordSecurityAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
+    list_display = ('user', 'must_change_password', 'temp_password_set_at', 'temp_password_set_by', 'password_changed_at', 'is_deleted')
+    list_filter = ('must_change_password', 'is_deleted')
+    search_fields = ('user__username', 'user__email', 'user__first_name')
+    list_select_related = ('user', 'temp_password_set_by', 'deleted_by')
+    readonly_fields = ('temp_password_set_at', 'temp_password_set_by', 'password_changed_at', 'deleted_at', 'deleted_by')

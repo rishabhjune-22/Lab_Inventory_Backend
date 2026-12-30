@@ -218,17 +218,20 @@ class RestPortalTests(TestCase):
 
     def test_existing_history_request_and_staff_page_sizes_are_preserved(self):
         Event.objects.bulk_create([Event(action='catalog',staff=self.staff,component=self.led,quantity=0) for _ in range(32)])
-        self.assertEqual(len(self.client.get(BASE+'history/').json()['results']),34)
+        self.assertEqual(len(self.client.get(BASE+'history/').json()['results']),10)
+        self.assertEqual(len(self.client.get(BASE+'history/?page_size=50&sort=action&order=asc').json()['results']),34)
         profile=self.requester.requester_profile
         rows=StockRequest.objects.bulk_create([StockRequest(requester=profile,department=self.department,token=uuid4()) for _ in range(22)])
         RequestLine.objects.bulk_create([RequestLine(request=r,component=self.led,quantity=1) for r in rows])
         self.login_as(self.requester)
-        self.assertEqual(len(self.client.get(BASE+'requests/').json()['results']),20)
-        self.assertEqual(len(self.client.get(BASE+'requests/?page=2').json()['results']),2)
+        self.assertEqual(len(self.client.get(BASE+'requests/').json()['results']),10)
+        self.assertEqual(len(self.client.get(BASE+'requests/?page_size=20').json()['results']),20)
+        self.assertEqual(len(self.client.get(BASE+'requests/?page_size=20&page=2').json()['results']),2)
         users=get_user_model().objects.bulk_create([get_user_model()(username=f'pagination-{n}',email=f'pagination{n}@example.test',is_active=False) for n in range(26)])
         StaffProfile.objects.bulk_create([StaffProfile(user=u,full_name=u.username,email=u.email,department=self.department,designation='Assistant') for u in users])
         self.login_as(self.admin)
-        self.assertEqual(len(self.client.get(BASE+'staff/?status=all').json()['results']),25)
+        self.assertEqual(len(self.client.get(BASE+'staff/?status=all').json()['results']),10)
+        self.assertEqual(len(self.client.get(BASE+'staff/?status=all&page_size=20').json()['results']),20)
 
     def test_partial_catalog_patch_preserves_unspecified_fields_and_requires_token(self):
         self.login_as(self.admin)
@@ -1148,3 +1151,219 @@ class RestPortalTests(TestCase):
             self.client.logout()
             lg = self.call('auth/login/', {'username': ident, 'password': self.password})
             self.assertEqual(lg.status_code, 200, (ident, lg.content))
+
+    def test_pagination_page_size_and_sorting(self):
+        from inventory import quantity as stock
+
+        self.client.force_login(self.staff)
+        # Create 14 distinct components so default page_size=10 splits across 2 pages
+        for i in range(14):
+            stock.receive(self.staff, uuid4(), f'Sensor {i:02d}', i + 1, self.department)
+
+        # Default page size is 10
+        r = self.client.get(BASE + 'inventory/').json()
+        self.assertEqual(r['page_size'], 10)
+        self.assertEqual(len(r['results']), 10)
+        self.assertGreaterEqual(r['pages'], 2)
+
+        # page_size=20 returns all rows on 1 page; invalid page_size falls back to 10
+        r20 = self.client.get(BASE + 'inventory/?page_size=20').json()
+        self.assertEqual(r20['page_size'], 20)
+        self.assertEqual(r20['pages'], 1)
+        rbad = self.client.get(BASE + 'inventory/?page_size=9999').json()
+        self.assertEqual(rbad['page_size'], 10)
+        self.assertEqual(len(rbad['results']), 10)
+
+        # Sorting asc/desc by available
+        r_asc = self.client.get(BASE + 'inventory/?sort=available&order=asc&page_size=20').json()['results']
+        r_desc = self.client.get(BASE + 'inventory/?sort=available&order=desc&page_size=20').json()['results']
+        self.assertLessEqual(r_asc[0]['available'], r_asc[-1]['available'])
+        self.assertGreaterEqual(r_desc[0]['available'], r_desc[-1]['available'])
+
+        # Invalid sort field safely falls back without error
+        self.assertEqual(self.client.get(BASE + 'inventory/?sort=nonexistent&order=bogus').status_code, 200)
+
+        # Requesters, Reports, Audit logs, CatalogOverview recipients default to page_size=10
+        self.client.force_login(self.admin)
+        self.assertEqual(self.client.get(BASE + 'requesters/').json()['page_size'], 10)
+        self.assertEqual(self.client.get(BASE + 'audit-logs/?sort=actor&order=asc').json()['page_size'], 10)
+        self.assertEqual(self.client.get(BASE + 'catalog-overview/?sort=name&order=desc').json()['recipients']['page_size'], 10)
+        rep = self.client.get(BASE + 'reports/?sort=component_name&order=asc&page_size=20').json()
+        self.assertEqual(rep['page_size'], 20)
+
+    def test_single_session_and_force_logout(self):
+        from accounts.models import UserSession
+        from inventory.models import AuditLog
+
+        # Two separate browser clients for the same user
+        pc1 = APIClient()
+        pc2 = APIClient()
+
+        r1 = pc1.post(BASE + 'auth/login/', {'username': self.staff.username, 'password': self.password}, format='json', HTTP_USER_AGENT='Mozilla/5.0 Chrome/120 Windows')
+        self.assertEqual(r1.status_code, 200, r1.content)
+        self.assertEqual(pc1.get(BASE + 'session/').json()['user']['username'], self.staff.username)
+
+        # Sign in from PC 2 -> PC 1 must be force-logged out immediately
+        r2 = pc2.post(BASE + 'auth/login/', {'username': self.staff.username, 'password': self.password}, format='json', HTTP_USER_AGENT='Mozilla/5.0 Firefox/121 Linux')
+        self.assertEqual(r2.status_code, 200, r2.content)
+        self.assertIsNone(pc1.get(BASE + 'session/').json()['user'])
+        self.assertEqual(pc2.get(BASE + 'session/').json()['user']['username'], self.staff.username)
+        self.assertTrue(AuditLog.objects.filter(action='session_replaced').exists())
+        self.assertEqual(UserSession.objects.filter(user=self.staff, ended_at__isnull=True).count(), 1)
+        self.assertEqual(UserSession.objects.filter(user=self.staff, ended_reason='new_login').count(), 1)
+
+        # Non-superadmin cannot list or force-logout active sessions
+        self.assertEqual(pc2.get(BASE + 'active-sessions/').status_code, 403)
+
+        # Superadmin signs in and sees both superadmin & staff active sessions (no raw session_key leaked)
+        adm = APIClient()
+        self.assertEqual(adm.post(BASE + 'auth/login/', {'username': self.admin.username, 'password': self.password}, format='json').status_code, 200)
+        res = adm.get(BASE + 'active-sessions/').json()
+        self.assertEqual(res['page_size'], 10)
+        self.assertGreaterEqual(res['counts']['all'], 2)
+        for row in res['results']:
+            self.assertNotIn('session_key', row)
+
+        # Superadmin cannot force-logout their own current session
+        own_row = next(x for x in res['results'] if x['is_current'])
+        bad_own = adm.post(BASE + f"active-sessions/{own_row['id']}/force-logout/", {'token': str(uuid4())}, format='json')
+        self.assertEqual(bad_own.status_code, 400)
+
+        # Superadmin force-logouts staff session on PC 2 -> PC 2 immediately loses auth
+        staff_row = next(x for x in res['results'] if x['user_id'] == self.staff.pk)
+        fl = adm.post(BASE + f"active-sessions/{staff_row['id']}/force-logout/", {'token': str(uuid4())}, format='json')
+        self.assertEqual(fl.status_code, 200, fl.content)
+        self.assertIsNone(pc2.get(BASE + 'session/').json()['user'])
+        self.assertEqual(pc2.get(BASE + 'inventory/').status_code, 403)
+        self.assertTrue(AuditLog.objects.filter(action='session_force_logout').exists())
+
+    def test_admin_reset_password_and_forced_change(self):
+        from accounts.models import PasswordSecurity
+        from inventory.models import AuditLog
+
+        # 1. Non-superadmin cannot reset passwords
+        self.client.force_login(self.staff)
+        self.assertEqual(self.call(f'users/{self.requester.pk}/reset-password/', {
+            'token': str(uuid4()), 'mode': 'random',
+        }).status_code, 403)
+
+        # 2. Superadmin cannot self-reset via this endpoint
+        self.client.force_login(self.admin)
+        self.assertEqual(self.call(f'users/{self.admin.pk}/reset-password/', {
+            'token': str(uuid4()), 'mode': 'random',
+        }).status_code, 400)
+
+        # 3. Staff has an active session; superadmin issues a random temp password
+        staff_cli = APIClient()
+        self.assertEqual(staff_cli.post(BASE + 'auth/login/', {'username': self.staff.username, 'password': self.password}, format='json').status_code, 200)
+        res = self.call(f'users/{self.staff.pk}/reset-password/', {
+            'token': str(uuid4()), 'mode': 'random',
+        })
+        self.assertEqual(res.status_code, 200, res.content)
+        temp_pw = res.json()['temporary_password']
+        self.assertTrue(temp_pw and len(temp_pw) >= 12)
+        self.assertTrue(res.json()['must_change_password'])
+        # Audit log must NOT leak plaintext temp password
+        log = AuditLog.objects.filter(action='password_reset').latest('id')
+        self.assertNotIn(temp_pw, log.details)
+        # Previous staff session was force-logged out
+        self.assertIsNone(staff_cli.get(BASE + 'session/').json()['user'])
+
+        # 4. Old password fails; temp password logs in with must_change_password=True
+        self.assertEqual(staff_cli.post(BASE + 'auth/login/', {'username': self.staff.username, 'password': self.password}, format='json').status_code, 400)
+        lg = staff_cli.post(BASE + 'auth/login/', {'username': self.staff.username, 'password': temp_pw}, format='json')
+        self.assertEqual(lg.status_code, 200, lg.content)
+        self.assertTrue(lg.json()['user']['must_change_password'])
+
+        # 5. Protected endpoints blocked until password is changed
+        inv = staff_cli.get(BASE + 'inventory/')
+        self.assertEqual(inv.status_code, 403)
+        self.assertEqual(inv.json().get('code'), 'password_change_required')
+
+        # 6. Cannot reuse the temp password or submit mismatched passwords
+        self.assertEqual(staff_cli.post(BASE + 'auth/change-password/', {
+            'new_password1': temp_pw, 'new_password2': temp_pw,
+        }, format='json').status_code, 400)
+        self.assertEqual(staff_cli.post(BASE + 'auth/change-password/', {
+            'new_password1': 'NewStrongPass#2027', 'new_password2': 'Mismatch#2027',
+        }, format='json').status_code, 400)
+
+        # 7. Setting valid new password clears must_change_password and keeps session logged in
+        ch = staff_cli.post(BASE + 'auth/change-password/', {
+            'new_password1': 'NewStrongPass#2027', 'new_password2': 'NewStrongPass#2027',
+        }, format='json')
+        self.assertEqual(ch.status_code, 200, ch.content)
+        self.assertFalse(ch.json()['user']['must_change_password'])
+        self.assertFalse(PasswordSecurity.objects.get(user=self.staff).must_change_password)
+        self.assertEqual(staff_cli.get(BASE + 'inventory/').status_code, 200)
+
+        # 8. Superadmin custom password with must_change=False logs in without forced prompt
+        c_res = self.call(f'users/{self.requester.pk}/reset-password/', {
+            'token': str(uuid4()), 'mode': 'custom',
+            'new_password': 'DirectSetPass#2027', 'must_change': False,
+        })
+        self.assertEqual(c_res.status_code, 200, c_res.content)
+        self.assertIsNone(c_res.json()['temporary_password'])
+        req_cli = APIClient()
+        lg2 = req_cli.post(BASE + 'auth/login/', {'username': self.requester.username, 'password': 'DirectSetPass#2027'}, format='json')
+        self.assertEqual(lg2.status_code, 200, lg2.content)
+        self.assertFalse(lg2.json()['user']['must_change_password'])
+        self.assertEqual(req_cli.get(BASE + 'inventory/').status_code, 200)
+
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+        DEFAULT_FROM_EMAIL='Lab Inventory <dept_cse@iitbhilai.ac.in>',
+        PORTAL_FRONTEND_URL='https://10.10.218.119:7443',
+    )
+    def test_shared_email_template_manual_reminder_and_temp_password_email(self):
+        from django.core import mail
+        from inventory import quantity as stock
+        from inventory.models import Borrowing, EmailLog
+
+        # 1. Issue reusable item -> HTML+text email sent using shared template
+        mail.outbox.clear()
+        comp = stock.receive(self.staff, uuid4(), 'Oscilloscope', 2, self.department)
+        due = timezone.localdate() + timedelta(days=5)
+        with self.captureOnCommitCallbacks(execute=True):
+            stock.issue(self.staff, uuid4(), {comp.pk: 1}, 'ROLL01', due_date=due, remarks='Lab 2')
+        self.assertGreaterEqual(len(mail.outbox), 1)
+        self.assertTrue(any(m.alternatives and 'Indian Institute of Technology Bhilai' in m.alternatives[0][0] for m in mail.outbox))
+
+        # 2. Manual return reminder button endpoint (staff & superadmin)
+        b = Borrowing.objects.get(component=comp)
+        mail.outbox.clear()
+        self.client.force_login(self.staff)
+        mr = self.call(f'borrowings/{b.pk}/send-reminder/', {'token': str(uuid4())})
+        self.assertEqual(mr.status_code, 200, mr.content)
+        self.assertEqual(mr.json()['status'], 'sent')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('Return Reminder', mail.outbox[0].alternatives[0][0])
+        self.assertTrue(EmailLog.objects.filter(event_type=EmailLog.EventType.MANUAL_REMINDER, status='sent').exists())
+
+        # Requester cannot send manual reminders
+        self.client.force_login(self.requester)
+        self.assertEqual(self.call(f'borrowings/{b.pk}/send-reminder/', {'token': str(uuid4())}).status_code, 403)
+
+        # 3. Superadmin generates temp password -> emails it -> plaintext password REDACTED in EmailLog
+        self.client.force_login(self.admin)
+        rp = self.call(f'users/{self.staff.pk}/reset-password/', {'token': str(uuid4()), 'mode': 'random'})
+        self.assertEqual(rp.status_code, 200, rp.content)
+        temp_pw = rp.json()['temporary_password']
+
+        mail.outbox.clear()
+        em = self.call(f'users/{self.staff.pk}/send-temp-password/', {
+            'token': str(uuid4()), 'temporary_password': temp_pw,
+        })
+        self.assertEqual(em.status_code, 200, em.content)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn(temp_pw, mail.outbox[0].body)
+        self.assertIn(temp_pw, mail.outbox[0].alternatives[0][0])
+        el = EmailLog.objects.filter(event_type=EmailLog.EventType.TEMP_PASSWORD).latest('id')
+        self.assertNotIn(temp_pw, el.body)
+        self.assertIn('[REDACTED]', el.body)
+
+        # Wrong temp password is rejected
+        bad = self.call(f'users/{self.staff.pk}/send-temp-password/', {
+            'token': str(uuid4()), 'temporary_password': 'WrongTempPassword1!',
+        })
+        self.assertEqual(bad.status_code, 400)
