@@ -1,3 +1,5 @@
+from datetime import date as _d, timedelta as _td
+_DUE = _d.today() + _td(days=7)
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from uuid import uuid4
@@ -57,7 +59,7 @@ class QuantityStockTests(TestCase):
         counts = scanned_quantities(f'{self.led.barcode}\n{self.keyboard.barcode}\n{self.led.barcode}\n{self.keyboard.barcode} x 2')
         self.assertEqual(counts[self.led.barcode], 2)
         self.assertEqual(counts[self.keyboard.barcode], 3)
-        result = issue(self.staff, uuid4(), {self.led.pk: 2, self.keyboard.pk: 3}, 'ROLL01')
+        result = issue(self.staff, uuid4(), {self.led.pk: 2, self.keyboard.pk: 3}, 'ROLL01', due_date=_DUE)
         self.led.refresh_from_db(); self.keyboard.refresh_from_db()
         self.assertEqual(self.led.available, 98)
         self.assertEqual(self.keyboard.available, 9)
@@ -72,16 +74,16 @@ class QuantityStockTests(TestCase):
         self.assertEqual(Event.objects.count(), before)
         self.assertFalse(Borrowing.objects.exists())
         token = uuid4()
-        issue(self.staff, token, {self.led.pk: 4}, 'ROLL01')
+        issue(self.staff, token, {self.led.pk: 4}, 'ROLL01', due_date=_DUE)
         with self.assertRaises(IntegrityError):
-            issue(self.staff, token, {self.led.pk: 4}, 'ROLL01')
+            issue(self.staff, token, {self.led.pk: 4}, 'ROLL01', due_date=_DUE)
         self.led.refresh_from_db(); self.assertEqual(self.led.available, 96)
         for qty in [0, -1, True, 1.5]:
             with self.assertRaises(ValidationError):
                 issue(self.staff, uuid4(), {self.led.pk: qty}, 'ROLL01')
 
     def test_partial_return_final_shortage_damage_repair_and_duplicate(self):
-        loan = issue(self.staff, uuid4(), {self.keyboard.pk: 5}, 'ROLL01')[self.keyboard.pk][0]
+        loan = issue(self.staff, uuid4(), {self.keyboard.pk: 5}, 'ROLL01', due_date=_DUE)[self.keyboard.pk][0]
         accept_return(self.staff, uuid4(), loan.pk, 2, close_issue=False)
         loan.refresh_from_db(); self.assertEqual(loan.outstanding, 3); self.assertIsNone(loan.closed_at)
         accept_return(self.staff, uuid4(), loan.pk, 2, damaged=1, close_issue=True)
@@ -98,7 +100,7 @@ class QuantityStockTests(TestCase):
         self.assertContains(history, self.keyboard.barcode)
 
     def test_invalid_and_repeated_partial_returns_do_not_change_stock(self):
-        loan = issue(self.staff, uuid4(), {self.led.pk: 5}, 'ROLL01')[self.led.pk][0]
+        loan = issue(self.staff, uuid4(), {self.led.pk: 5}, 'ROLL01', due_date=_DUE)[self.led.pk][0]
         for received, damaged in [(6,0), (-1,0), (2,3)]:
             with self.assertRaises(ValidationError):
                 accept_return(self.staff, uuid4(), loan.pk, received, damaged)
@@ -113,7 +115,7 @@ class QuantityStockTests(TestCase):
     def test_department_permissions_and_web_issue_return(self):
         with self.assertRaises(PermissionDenied):
             issue(self.other_staff, uuid4(), {self.led.pk: 1}, 'ROLL01')
-        response = self.client.post(reverse('issue'), {'token': uuid4(), 'roll': 'ROLL01', 'codes': f'{self.led.barcode}\n{self.led.barcode}\n{self.led.barcode}', 'department': self.other_dept.pk})
+        response = self.client.post(reverse('issue'), {'token': uuid4(), 'roll': 'ROLL01', 'codes': f'{self.led.barcode}\n{self.led.barcode}\n{self.led.barcode}', 'department': self.other_dept.pk, 'expected_return_date': _DUE.isoformat()})
         self.assertRedirects(response, reverse('inventory'))
         self.assertEqual(Borrowing.objects.get().quantity, 3)
         loan = Borrowing.objects.get()
@@ -179,7 +181,7 @@ class ConcurrentQuantityTests(TransactionTestCase):
             close_old_connections()
             try:
                 barrier.wait(timeout=5)
-                issue(staff, uuid4(), {component.pk: 2}, 'ROLL01')
+                issue(staff, uuid4(), {component.pk: 2}, 'ROLL01', due_date=_DUE)
                 return 'issued'
             except ValidationError:
                 return 'insufficient'
@@ -194,7 +196,7 @@ class ConcurrentQuantityTests(TransactionTestCase):
     def test_simultaneous_returns_cannot_restock_a_closed_issue_twice(self):
         staff = make_staff('concurrent-return')
         component = receive(staff, uuid4(), 'Keyboard', 3, unit='units')
-        loan = issue(staff, uuid4(), {component.pk: 2}, 'ROLL01')[component.pk][0]
+        loan = issue(staff, uuid4(), {component.pk: 2}, 'ROLL01', due_date=_DUE)[component.pk][0]
         barrier = Barrier(2)
         def attempt(_):
             close_old_connections()

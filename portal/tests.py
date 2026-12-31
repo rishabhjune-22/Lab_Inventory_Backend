@@ -1,3 +1,5 @@
+from datetime import date as _d, timedelta as _td
+_DUE = _d.today() + _td(days=7)
 from datetime import timedelta
 from uuid import uuid4
 from django.contrib.auth import get_user_model
@@ -37,7 +39,7 @@ class RestPortalTests(TestCase):
     def token(self,**kwargs):return {'token':str(uuid4()),**kwargs}
     def login_as(self,user):self.client.force_login(user)
     def issue(self,codes=None,roll='ROLL01'):
-        return self.call('stock/issue/',self.token(codes=codes or self.led.barcode,roll=roll,department=self.department.pk,remarks='test'))
+        return self.call('stock/issue/',self.token(codes=codes or self.led.barcode,roll=roll,department=self.department.pk,expected_return_date=_DUE.isoformat(),remarks='test'))
 
     def test_session_csrf_and_anonymous_access(self):
         self.client.logout()
@@ -125,7 +127,7 @@ class RestPortalTests(TestCase):
         self.keyboard.refresh_from_db();self.assertEqual((self.keyboard.available,self.keyboard.blocked),(3,0))
 
     def test_duplicate_atomic_issue_and_overstock(self):
-        d=self.token(codes=self.led.barcode+' x 2',roll='ROLL01',department=self.department.pk)
+        d=self.token(codes=self.led.barcode+' x 2',roll='ROLL01',department=self.department.pk,expected_return_date=_DUE.isoformat())
         self.assertEqual(self.call('stock/issue/',d).status_code,200);self.assertEqual(self.call('stock/issue/',d).status_code,409)
         self.assertEqual(self.issue(self.led.barcode+' x 999').status_code,400)
         self.led.refresh_from_db();self.assertEqual(self.led.available,98)
@@ -138,7 +140,7 @@ class RestPortalTests(TestCase):
         self.assertEqual(self.call(f'cart/{line}/',self.token(quantity=19),'patch').status_code,200)
         cart=self.client.get(BASE+'cart/').json();self.assertEqual(cart['total'],19);self.assertEqual(cart['lines'][0]['item']['stock_label'],'In stock')
         self.assertEqual(self.call('cart/',self.token(component=self.foreign.pk,quantity=1)).status_code,201)
-        cart=self.client.get(BASE+'cart/').json();r=self.call('cart/checkout/',{'revision':cart['revision'],'notes':'Both departments'})
+        cart=self.client.get(BASE+'cart/').json();r=self.call('cart/checkout/',{'revision':cart['revision'],'notes':'Both departments','expected_return_date':_DUE.isoformat()})
         self.assertEqual(r.status_code,201,r.content);self.assertEqual(len(r.json()['requests']),2)
         self.assertEqual(self.call('cart/checkout/',{'revision':cart['revision']}).status_code,400)
         self.assertEqual(self.client.get(BASE+'cart/').json()['total'],0)
@@ -156,7 +158,7 @@ class RestPortalTests(TestCase):
 
     def test_request_now_cancellation_units_all_and_audit_visibility(self):
         self.login_as(self.requester)
-        r=self.call('requests/',self.token(lines=[{'component':self.led.pk,'quantity':4},{'component':self.keyboard.pk,'quantity':2}]))
+        r=self.call('requests/',self.token(lines=[{'component':self.led.pk,'quantity':4},{'component':self.keyboard.pk,'quantity':2}],expected_return_date=_DUE.isoformat()))
         self.assertEqual(r.status_code,201,r.content);req=r.json()['requests'][0];line=req['lines'][0]
         self.assertEqual(self.call(f'requests/{req["id"]}/cancel-units/',self.token(**{f'line_{line["id"]}':True})).status_code,400)
         d=self.token(**{f'line_{line["id"]}':1});self.assertEqual(self.call(f'requests/{req["id"]}/cancel-units/',d).status_code,200)
@@ -167,7 +169,7 @@ class RestPortalTests(TestCase):
 
     def test_staff_fulfills_only_remaining_units_and_requester_cannot_handle(self):
         self.login_as(self.requester)
-        r=self.call('requests/',self.token(lines=[{'component':self.led.pk,'quantity':5}])).json()['requests'][0]
+        r=self.call('requests/',self.token(lines=[{'component':self.led.pk,'quantity':5}],expected_return_date=_DUE.isoformat())).json()['requests'][0]
         self.assertEqual(self.call(f'requests/{r["id"]}/handle/',{'decision':'fulfill'}).status_code,403)
         self.assertEqual(self.call(f'requests/{r["id"]}/cancel-units/',self.token(**{f'line_{r["lines"][0]["id"]}':2})).status_code,200)
         self.login_as(self.other);self.assertEqual(self.call(f'requests/{r["id"]}/handle/',{'decision':'fulfill'}).status_code,403)
@@ -936,7 +938,7 @@ class RestPortalTests(TestCase):
 
         # Reports filter by sub_category and export includes it
         self.client.force_login(self.admin)
-        stock.issue(self.admin, uuid4(), {ok_rcv.json()['id']: 1}, 'ROLL01', remarks='Mouse')
+        stock.issue(self.admin, uuid4(), {ok_rcv.json()['id']: 1}, 'ROLL01', due_date=_DUE, remarks='Mouse')
         rep = self.client.get(BASE + f'reports/?sub_category={sub_id}').json()
         self.assertEqual(rep['count'], 1)
         self.assertEqual(rep['results'][0]['sub_category'], 'Computer Peripherals')
@@ -1018,7 +1020,7 @@ class RestPortalTests(TestCase):
         # Requester-mode endpoints work even though is_staff=True
         self.assertEqual(self.call('cart/', {'token': str(uuid4()), 'component': comp.pk, 'quantity': 1}).status_code, 201)
         rev = self.client.get(BASE + 'cart/').json()['revision']
-        chk = self.call('cart/checkout/', {'token': str(uuid4()), 'revision': rev, 'notes': 'Dual role test'})
+        chk = self.call('cart/checkout/', {'token': str(uuid4()), 'revision': rev, 'notes': 'Dual role test', 'expected_return_date': _DUE.isoformat()})
         self.assertEqual(chk.status_code, 201, chk.content)
         req_id = chk.json()['requests'][0]['id']
         rq = self.client.get(BASE + 'requests/').json()
@@ -1367,3 +1369,415 @@ class RestPortalTests(TestCase):
             'token': str(uuid4()), 'temporary_password': 'WrongTempPassword1!',
         })
         self.assertEqual(bad.status_code, 400)
+
+    def test_issue_schema_items_and_product_name_suggestions(self):
+        from inventory import quantity as stock
+        self.client.force_login(self.staff)
+        comp = stock.receive(self.staff, uuid4(), 'Raspberry Pi 5', 6, self.department)
+
+        # Issue schema includes scoped items lookup with barcode & name
+        sc = self.client.get(BASE + 'schemas/issue/').json()
+        self.assertIn('items', sc)
+        match = next(x for x in sc['items'] if x['barcode'] == comp.barcode)
+        self.assertEqual(match['name'], 'Raspberry Pi 5')
+        self.assertEqual(match['available'], 6)
+
+        # search-suggestions with scope=issue returns barcode & respects department
+        sug = self.client.get(BASE + f'search-suggestions/?q=rasp&scope=issue&department={self.department.pk}').json()['results']
+        self.assertTrue(any(x.get('barcode') == comp.barcode and x['label'] == 'Raspberry Pi 5' for x in sug))
+        sug_other = self.client.get(BASE + f'search-suggestions/?q=rasp&scope=issue&department={self.other_dept.pk}').json()['results']
+        self.assertFalse(any(x['kind'] == 'item' for x in sug_other))
+
+    def test_department_admin_rbac_and_auto_creation(self):
+        from accounts.models import AcademicBranch, Course, PasswordSecurity, RequesterProfile, Specialization, StaffProfile, UserSession
+        from inventory.models import AuditLog, Category, Department, Recipient, SubCategory
+        from inventory import quantity as stock
+
+        User = get_user_model()
+        # 1. Superadmin creates a new department -> auto-creates dept_ee@iitbhilai.ac.in
+        self.client.force_login(self.admin)
+        resp = self.call('catalog/department/', {
+            'token': str(uuid4()),
+            'name': 'Electrical Engineering',
+            'code': 'EE',
+            'description': 'EE Dept',
+            'create_dept_admin': True,
+            'admin_email': '',
+            'admin_password': '',
+        })
+        self.assertEqual(resp.status_code, 201, resp.content)
+        payload = resp.json()
+        self.assertIn('dept_admin', payload)
+        ee_email = payload['dept_admin']['email']
+        ee_temp_pw = payload['dept_admin']['temporary_password']
+        self.assertEqual(ee_email, 'dept_ee@iitbhilai.ac.in')
+        self.assertTrue(ee_temp_pw)
+        self.assertTrue(payload['dept_admin']['must_change_password'])
+        ee_dept = Department.objects.get(pk=payload['id'])
+        ee_admin_user = User.objects.get(email=ee_email)
+        self.assertTrue(ee_admin_user.staff_profile.is_department_admin)
+        self.assertEqual(ee_admin_user.staff_profile.department_id, ee_dept.pk)
+        self.assertTrue(PasswordSecurity.objects.get(user=ee_admin_user).must_change_password)
+
+        # Clear forced password change for EE dept admin so we can test endpoints directly
+        PasswordSecurity.objects.filter(user=ee_admin_user).update(must_change_password=False)
+
+        # Create a CSE Dept Admin (using self.department)
+        cse_da_user = User.objects.create_user(
+            username='dept_cse@iitbhilai.ac.in', email='dept_cse@iitbhilai.ac.in',
+            first_name='CSE Dept Admin', password='SafePassword1!', is_staff=True, is_active=True,
+        )
+        cse_da_profile = StaffProfile.objects.create(
+            user=cse_da_user, full_name='CSE Dept Admin', email='dept_cse@iitbhilai.ac.in',
+            department=self.department, designation='Department Admin',
+            status=StaffProfile.Status.APPROVED, is_department_admin=True,
+        )
+        # Create pending staff in CSE and EE
+        p_cse_user = User.objects.create_user(username='new_cse@iitbhilai.ac.in', email='new_cse@iitbhilai.ac.in', password='SafePassword1!', is_active=False)
+        p_cse = StaffProfile.objects.create(
+            user=p_cse_user, full_name='New CSE Staff', email='new_cse@iitbhilai.ac.in',
+            department=self.department, designation='TA', status=StaffProfile.Status.PENDING,
+        )
+        p_ee_user = User.objects.create_user(username='new_ee@iitbhilai.ac.in', email='new_ee@iitbhilai.ac.in', password='SafePassword1!', is_active=False)
+        p_ee = StaffProfile.objects.create(
+            user=p_ee_user, full_name='New EE Staff', email='new_ee@iitbhilai.ac.in',
+            department=ee_dept, designation='TA', status=StaffProfile.Status.PENDING,
+        )
+
+        # Setup academic branches & requesters in CSE and EE
+        br_cse = AcademicBranch.objects.create(name='CSE Test Branch', department=self.department, active=True)
+        br_ee = AcademicBranch.objects.create(name='EE Test Branch', department=ee_dept, active=True)
+        course = Course.objects.create(name='BTech DA Test', active=True)
+        course.branches.add(br_cse)
+
+        rec_cse = Recipient.objects.create(identifier='12340001', full_name='CSE Student', email='req_cse@iitbhilai.ac.in', department=self.department)
+        rec_ee = Recipient.objects.create(identifier='12340002', full_name='EE Student', email='req_ee@iitbhilai.ac.in', department=ee_dept)
+        req_cse_user = User.objects.create_user(username='req_cse@iitbhilai.ac.in', email='req_cse@iitbhilai.ac.in', password='SafePassword1!', is_active=True)
+        req_cse = RequesterProfile.objects.create(
+            user=req_cse_user, recipient=rec_cse, full_name='CSE Student', roll_number='12340001',
+            email='req_cse@iitbhilai.ac.in', course=course.name, course_option=course,
+            branch=br_cse.name, branch_option=br_cse,
+        )
+        req_ee_user = User.objects.create_user(username='req_ee@iitbhilai.ac.in', email='req_ee@iitbhilai.ac.in', password='SafePassword1!', is_active=True)
+        req_ee = RequesterProfile.objects.create(
+            user=req_ee_user, recipient=rec_ee, full_name='EE Student', roll_number='12340002',
+            email='req_ee@iitbhilai.ac.in', course=course.name, course_option=course,
+            branch=br_ee.name, branch_option=br_ee,
+        )
+
+        # Seed audit logs & active sessions in both depts
+        AuditLog.objects.create(actor=self.staff, actor_name=self.staff.username, actor_role='staff', category='stock', action='cse_event', department=self.department, department_code=self.department.code)
+        AuditLog.objects.create(actor=ee_admin_user, actor_name=ee_admin_user.username, actor_role='dept_admin', category='stock', action='ee_event', department=ee_dept, department_code=ee_dept.code)
+        from datetime import timedelta
+        from django.contrib.sessions.models import Session
+        from django.utils import timezone as dj_tz
+        exp = dj_tz.now() + timedelta(days=1)
+        for sk in ('k_cse_1', 'k_ee_1', 'k_sup_1'):
+            Session.objects.create(session_key=sk, session_data='{}', expire_date=exp)
+        sess_cse = UserSession.objects.create(user=self.staff, session_key='k_cse_1', active_role='staff')
+        sess_ee = UserSession.objects.create(user=ee_admin_user, session_key='k_ee_1', active_role='dept_admin')
+        sess_super = UserSession.objects.create(user=self.admin, session_key='k_sup_1', active_role='superadmin')
+
+        # 2. Switch to CSE Dept Admin
+        self.client.force_login(cse_da_user)
+        sess = self.client.get(BASE + 'session/').json()
+        self.assertEqual(sess['user']['role'], 'dept_admin')
+        self.assertTrue(sess['user']['is_dept_admin'])
+        self.assertTrue(sess['user']['can_reports'])
+
+        # 3. Can receive stock & create item type; CANNOT issue or return
+        rec = self.call('stock/receive/', {
+            'token': str(uuid4()), 'name': 'Logic Analyzer DA', 'quantity': 4,
+            'department': self.department.pk, 'stock_type': 'reusable', 'unit': 'pcs',
+            'condition': 'Good', 'location': 'Lab A',
+        })
+        self.assertEqual(rec.status_code, 201, rec.content)
+        self.assertEqual(self.client.get(BASE + 'schemas/issue/').status_code, 403)
+        self.assertEqual(self.client.get(BASE + 'schemas/return/').status_code, 403)
+        self.assertEqual(self.call('stock/issue/', {'token': str(uuid4())}).status_code, 403)
+        self.assertEqual(self.call('stock/return/', {'token': str(uuid4())}).status_code, 403)
+        self.assertEqual(self.call('catalog/department/', {'token': str(uuid4()), 'name': 'ME', 'code': 'ME'}).status_code, 403)
+        # Can create item type
+        it = self.call('catalog/item-type/', {'token': str(uuid4()), 'name': 'Oscilloscope Probe DA', 'stock_type': 'reusable'})
+        self.assertEqual(it.status_code, 201, it.content)
+
+        # 4. Staff approval scoped to own dept
+        staff_list = self.client.get(BASE + 'staff/?status=all').json()['results']
+        staff_ids = {row['id'] for row in staff_list}
+        self.assertIn(p_cse.pk, staff_ids)
+        self.assertNotIn(p_ee.pk, staff_ids)
+        self.assertEqual(self.call(f'staff/{p_cse.pk}/review/', {'decision': 'approve', 'notes': 'Welcome'}).status_code, 200)
+        self.assertEqual(self.call(f'staff/{p_ee.pk}/review/', {'decision': 'approve', 'notes': 'No'}).status_code, 403)
+
+        # 5. Audit logs scoped to own dept
+        audits = self.client.get(BASE + 'audit-logs/').json()['results']
+        actions = {a['action'] for a in audits}
+        self.assertIn('cse_event', actions)
+        self.assertNotIn('ee_event', actions)
+
+        # 6. Requesters scoped to own dept
+        reqs = self.client.get(BASE + 'requesters/').json()['results']
+        req_ids = {r['id'] for r in reqs}
+        self.assertIn(req_cse.pk, req_ids)
+        self.assertNotIn(req_ee.pk, req_ids)
+        self.assertEqual(self.call(f'requesters/{req_ee.pk}/deactivate/', {'token': str(uuid4())}).status_code, 403)
+
+        # 7. Active sessions scoped to own dept & excludes superadmin/other dept_admin
+        asess = self.client.get(BASE + 'active-sessions/').json()['results']
+        asess_ids = {s['id'] for s in asess}
+        self.assertIn(sess_cse.pk, asess_ids)
+        self.assertNotIn(sess_ee.pk, asess_ids)
+        self.assertNotIn(sess_super.pk, asess_ids)
+        self.assertEqual(self.call(f'active-sessions/{sess_super.pk}/force-logout/', {'token': str(uuid4())}).status_code, 403)
+        self.assertEqual(self.call(f'active-sessions/{sess_ee.pk}/force-logout/', {'token': str(uuid4())}).status_code, 403)
+        self.assertEqual(self.call(f'active-sessions/{sess_cse.pk}/force-logout/', {'token': str(uuid4())}).status_code, 200)
+
+        # 8. Password reset scoped (cannot reset superadmin or other dept_admin or self-level dept_admin)
+        self.assertEqual(self.call(f'users/{self.admin.pk}/reset-password/', {'token': str(uuid4()), 'mode': 'random'}).status_code, 403)
+        self.assertEqual(self.call(f'users/{ee_admin_user.pk}/reset-password/', {'token': str(uuid4()), 'mode': 'random'}).status_code, 403)
+        self.assertEqual(self.call(f'users/{self.staff.pk}/reset-password/', {'token': str(uuid4()), 'mode': 'random'}).status_code, 200)
+
+        # 9. Category & SubCategory creation auto-scoped to dept admin's department
+        cat_resp = self.call('catalog/category/', {'token': str(uuid4()), 'name': 'CSE Hardware DA', 'code': 'CSEHD'})
+        self.assertEqual(cat_resp.status_code, 201, cat_resp.content)
+        cat = Category.objects.get(pk=cat_resp.json()['id'])
+        self.assertEqual(cat.department_id, self.department.pk)
+        sub_resp = self.call('catalog/sub-category/', {'token': str(uuid4()), 'category': cat.pk, 'name': 'Cables DA', 'code': 'CBLDA'})
+        self.assertEqual(sub_resp.status_code, 201, sub_resp.content)
+        sub = SubCategory.objects.get(pk=sub_resp.json()['id'])
+        self.assertEqual(sub.category_id, cat.pk)
+
+    def test_dept_admin_view_only_requests_return_date_and_bell(self):
+        from accounts.models import StaffProfile
+        from inventory import quantity as stock
+        from datetime import date, timedelta
+
+        User = get_user_model()
+        due = (date.today() + timedelta(days=10)).isoformat()
+        consumable = stock.receive(self.staff, uuid4(), 'Solder Wire', 50, self.department, stock_type='consumable')
+        other_item = stock.receive(self.other, uuid4(), 'Multimeter', 5, self.other_dept, stock_type='reusable')
+
+        # Create CSE Department Admin
+        da_user = User.objects.create_user(
+            username='da_req@iitbhilai.ac.in', email='da_req@iitbhilai.ac.in',
+            password=self.password, is_staff=True, is_active=True,
+        )
+        StaffProfile.objects.create(
+            user=da_user, full_name='CSE DA', email='da_req@iitbhilai.ac.in',
+            department=self.department, designation='Department Admin',
+            status=StaffProfile.Status.APPROVED, is_department_admin=True,
+        )
+
+        # 1. Requester: returnable item without expected_return_date is rejected (400)
+        self.login_as(self.requester)
+        bad_req = self.call('requests/', self.token(lines=[{'component': self.led.pk, 'quantity': 2}]))
+        self.assertEqual(bad_req.status_code, 400, bad_req.content)
+        self.assertIn('Expected return date', bad_req.content.decode())
+
+        # Consumable item without expected_return_date succeeds (201)
+        ok_cons = self.call('requests/', self.token(lines=[{'component': consumable.pk, 'quantity': 2}]))
+        self.assertEqual(ok_cons.status_code, 201, ok_cons.content)
+        self.assertFalse(ok_cons.json()['requests'][0]['has_returnable'])
+
+        # Cart checkout with returnable item without expected_return_date fails (400)
+        self.assertEqual(self.call('cart/', self.token(component=self.led.pk, quantity=2)).status_code, 201)
+        rev = self.client.get(BASE + 'cart/').json()['revision']
+        self.assertEqual(self.call('cart/checkout/', {'revision': rev, 'notes': 'No due'}).status_code, 400)
+        ok_chk = self.call('cart/checkout/', {'revision': rev, 'notes': 'With due', 'expected_return_date': due})
+        self.assertEqual(ok_chk.status_code, 201, ok_chk.content)
+        cse_req = ok_chk.json()['requests'][0]
+        self.assertEqual(cse_req['expected_return_date'], due)
+        self.assertTrue(cse_req['has_returnable'])
+
+        # Also create an EE/other-dept request
+        ok_other = self.call('requests/', self.token(lines=[{'component': other_item.pk, 'quantity': 1}], expected_return_date=due))
+        self.assertEqual(ok_other.status_code, 201, ok_other.content)
+
+        # Requester cannot access notification bell endpoint
+        self.assertEqual(self.client.get(BASE + 'notifications/pending-requests/').status_code, 403)
+
+        # 2. Dept Admin can VIEW CSE requests, sees CSE bell count, CANNOT issue or reject (403)
+        self.login_as(da_user)
+        req_list = self.client.get(BASE + 'requests/?status=pending')
+        self.assertEqual(req_list.status_code, 200)
+        self.assertTrue(any(x['id'] == cse_req['id'] for x in req_list.json()['results']))
+        self.assertEqual(self.call(f"requests/{cse_req['id']}/handle/", {'decision': 'fulfill', 'expected_return_date': due}).status_code, 403)
+        self.assertEqual(self.call(f"requests/{cse_req['id']}/handle/", {'decision': 'reject'}).status_code, 403)
+
+        bell_da = self.client.get(BASE + 'notifications/pending-requests/')
+        self.assertEqual(bell_da.status_code, 200)
+        self.assertEqual(bell_da.json()['count'], 2)  # cse_req + ok_cons (excludes other_dept)
+
+        # 3. Staff & Superadmin bell scoping
+        self.login_as(self.staff)
+        bell_staff = self.client.get(BASE + 'notifications/pending-requests/').json()
+        self.assertEqual(bell_staff['count'], 2)
+        self.login_as(self.other)
+        bell_other = self.client.get(BASE + 'notifications/pending-requests/').json()
+        self.assertEqual(bell_other['count'], 1)
+        self.login_as(self.admin)
+        bell_super = self.client.get(BASE + 'notifications/pending-requests/').json()
+        self.assertEqual(bell_super['count'], 3)
+
+        # 4. Staff direct issue: returnable without due date fails (400), consumable succeeds (200)
+        self.login_as(self.staff)
+        self.assertEqual(
+            self.call('stock/issue/', self.token(codes=self.led.barcode, roll='ROLL01', department=self.department.pk, remarks='No due')).status_code,
+            400,
+        )
+        self.assertEqual(
+            self.call('stock/issue/', self.token(codes=consumable.barcode, roll='ROLL01', department=self.department.pk, remarks='Wire ok')).status_code,
+            200,
+        )
+
+        # 5. Staff fulfills returnable request using requester's expected_return_date fallback -> bell decrements
+        fulfill = self.call(f"requests/{cse_req['id']}/handle/", {'decision': 'fulfill'})
+        self.assertEqual(fulfill.status_code, 200, fulfill.content)
+        self.assertEqual(self.client.get(BASE + 'notifications/pending-requests/').json()['count'], 1)
+
+    def test_image_auto_compression_and_command(self):
+        import io
+        import tempfile
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.core.management import call_command
+        from django.test import override_settings
+        from PIL import Image
+        from inventory import quantity as stock
+        from inventory.models import ItemTypeImage
+
+        # Build a large 2400x1800 photographic gradient JPEG & PNG
+        def make_big_image(fmt, quality=98):
+            im = Image.new('RGB', (2400, 1800))
+            pixels = im.load()
+            for y in range(0, 1800, 4):
+                for x in range(0, 2400, 4):
+                    r = (x * 255) // 2400
+                    g = (y * 255) // 1800
+                    b = ((x ^ y) * 255) // 2400
+                    for dy in range(4):
+                        for dx in range(4):
+                            pixels[x + dx, y + dy] = (r, g, b)
+            buf = io.BytesIO()
+            if fmt == 'JPEG':
+                im.save(buf, format='JPEG', quality=quality)
+            else:
+                im.save(buf, format='PNG', compress_level=1)
+            return buf.getvalue()
+
+        big_jpg = make_big_image('JPEG', quality=98)
+        big_png = make_big_image('PNG')
+
+        with tempfile.TemporaryDirectory() as tmpdir, override_settings(MEDIA_ROOT=tmpdir):
+            self.client.force_login(self.staff)
+            comp = stock.receive(self.staff, uuid4(), 'Sensor Array Compress', 3, self.department)
+            it_id = comp.item_type_id
+
+            # 1. Auto-compression on upload
+            up = self.client.post(
+                BASE + f'item-types/{it_id}/images/',
+                {
+                    'images': [
+                        SimpleUploadedFile('big.jpg', big_jpg, content_type='image/jpeg'),
+                        SimpleUploadedFile('big.png', big_png, content_type='image/png'),
+                    ],
+                },
+                format='multipart',
+            )
+            self.assertEqual(up.status_code, 201, up.content)
+            imgs = ItemTypeImage.objects.filter(item_type_id=it_id).order_by('pk')
+            self.assertEqual(imgs.count(), 2)
+            with open(imgs[0].image.path, 'rb') as f:
+                saved_jpg = f.read()
+            self.assertLess(len(saved_jpg), len(big_jpg))
+            with Image.open(io.BytesIO(saved_jpg)) as out_im:
+                self.assertLessEqual(max(out_im.size), 1600)
+                self.assertEqual(out_im.format, 'JPEG')
+
+            with open(imgs[1].image.path, 'rb') as f:
+                saved_png = f.read()
+            self.assertLess(len(saved_png), len(big_png))
+            with Image.open(io.BytesIO(saved_png)) as out_im:
+                self.assertLessEqual(max(out_im.size), 1600)
+                self.assertEqual(out_im.format, 'PNG')
+
+            # 2. Management command compresses pre-existing oversized image on disk
+            legacy = ItemTypeImage.objects.create(
+                item_type_id=it_id,
+                image=SimpleUploadedFile('legacy.jpg', big_jpg, content_type='image/jpeg'),
+                label='Legacy',
+                uploaded_by=self.staff,
+            )
+            orig_size = len(open(legacy.image.path, 'rb').read())
+            self.assertEqual(orig_size, len(big_jpg))
+
+            # Dry run leaves file untouched
+            out_dry = io.StringIO()
+            call_command('compress_existing_images', '--dry-run', stdout=out_dry)
+            self.assertIn('[DRY-RUN]', out_dry.getvalue())
+            self.assertEqual(len(open(legacy.image.path, 'rb').read()), orig_size)
+
+            # Real run shrinks file in place
+            out_real = io.StringIO()
+            call_command('compress_existing_images', stdout=out_real)
+            new_size = len(open(legacy.image.path, 'rb').read())
+            self.assertLess(new_size, orig_size)
+            with Image.open(legacy.image.path) as out_im:
+                self.assertLessEqual(max(out_im.size), 1600)
+            # Re-run is idempotent (already optimal)
+            out_again = io.StringIO()
+            call_command('compress_existing_images', stdout=out_again)
+            self.assertIn('compressed=0', out_again.getvalue())
+
+    def test_inventory_filters_category_subcategory_and_images(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        import tempfile
+        from inventory import quantity as stock
+        from inventory.models import Category, ItemTypeImage, SubCategory
+
+        cat_a = Category.objects.create(name='Electronics Filter', code='ELCF')
+        cat_b = Category.objects.create(name='Tools Filter', code='TLSF')
+        sub_a1 = SubCategory.objects.create(category=cat_a, name='Sensors Filter', code='SNSF')
+        sub_a2 = SubCategory.objects.create(category=cat_a, name='Cables Filter', code='CBLF')
+
+        c1 = stock.receive(self.staff, uuid4(), 'Ultrasonic Filter', 5, self.department, category=cat_a, sub_category=sub_a1)
+        c2 = stock.receive(self.staff, uuid4(), 'USB Cable Filter', 8, self.department, category=cat_a, sub_category=sub_a2)
+        c3 = stock.receive(self.staff, uuid4(), 'Plier Filter', 4, self.department, category=cat_b)
+
+        png_bytes = bytes.fromhex(
+            '89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de'
+            '0000000c4944415408d763f8ffff3f0005fe02fea7d92e540000000049454e44ae426082'
+        )
+        with tempfile.TemporaryDirectory() as tmpdir, override_settings(MEDIA_ROOT=tmpdir):
+            self.client.force_login(self.staff)
+            ItemTypeImage.objects.create(
+                item_type=c1.item_type,
+                image=SimpleUploadedFile('c1.png', png_bytes, content_type='image/png'),
+                uploaded_by=self.staff,
+            )
+            # Options includes categories & sub_categories
+            opts = self.client.get(BASE + 'options/').json()
+            self.assertTrue(any(x['id'] == cat_a.pk for x in opts['categories']))
+            self.assertTrue(any(x['id'] == sub_a1.pk for x in opts['sub_categories']))
+
+            # Filter by category
+            by_cat = {r['id'] for r in self.client.get(BASE + f'inventory/?category={cat_a.pk}').json()['results']}
+            self.assertEqual(by_cat, {c1.pk, c2.pk})
+
+            # Filter by sub_category
+            by_sub = {r['id'] for r in self.client.get(BASE + f'inventory/?sub_category={sub_a1.pk}').json()['results']}
+            self.assertEqual(by_sub, {c1.pk})
+
+            # Filter without image
+            no_img = {r['id'] for r in self.client.get(BASE + 'inventory/?has_image=without').json()['results']}
+            self.assertNotIn(c1.pk, no_img)
+            self.assertIn(c2.pk, no_img)
+            self.assertIn(c3.pk, no_img)
+
+            # Filter with image
+            with_img = {r['id'] for r in self.client.get(BASE + 'inventory/?has_image=with').json()['results']}
+            self.assertEqual(with_img, {c1.pk})
+
+            # Combined filter: category + without image
+            comb = {r['id'] for r in self.client.get(BASE + f'inventory/?category={cat_a.pk}&has_image=without').json()['results']}
+            self.assertEqual(comb, {c2.pk})

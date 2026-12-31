@@ -19,6 +19,7 @@ urlpatterns = [
     path('cart/',v.CartView.as_view()),path('cart/<int:pk>/',v.CartView.as_view()),path('cart/checkout/',v.CheckoutView.as_view()),
     path('requests/',v.RequestsView.as_view()),path('requests/cancel-all/',v.RequestActionView.as_view(),{'action':'cancel-all'}),
     path('requests/<int:pk>/<str:action>/',v.RequestActionView.as_view()),
+    path('notifications/pending-requests/',v.PendingRequestsNotificationView.as_view()),
     path('staff/',v.StaffView.as_view()),path('staff/<int:pk>/<str:action>/',v.StaffActionView.as_view()),
     path('requesters/',v.RequestersView.as_view()),path('requesters/<int:pk>/',v.RequestersView.as_view()),path('requesters/<int:pk>/<str:action>/',v.RequesterActionView.as_view()),
     path('assignments/<int:pk>/',v.AssignmentView.as_view()),

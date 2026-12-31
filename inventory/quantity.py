@@ -1,7 +1,7 @@
 """The active stock ledger: quantities per department, a barcode shared by item type."""
 import re
 from collections import Counter
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
@@ -98,19 +98,27 @@ def scanned_quantities(codes):
 
 @transaction.atomic
 def issue(user, token, selections, roll, due_date=None, remarks=''):
+    from accounts.services import is_department_admin
+    if is_department_admin(user):
+        raise PermissionDenied('Department Admin accounts cannot issue items.')
     staff_department_id(user)
     roll = validate_recipient_id(roll)
     if not selections or len(selections) > 100:
         raise ValidationError('Select between 1 and 100 item types.')
     Operation.objects.create(token=token)
     recipient = Recipient.objects.filter(identifier__iexact=roll).first()
-    results = {}
+    locked = []
     # Stable order limits lock contention for concurrent multi-item issues.
     for component_id, quantity in sorted(selections.items()):
         # PostgreSQL must lock the stock row, not the nullable item-type join.
         component = Component.objects.select_for_update(of=('self',)).select_related('item_type').get(pk=component_id)
         require_component_access(user, component)
         validate_stock(component, quantity)
+        locked.append((component, quantity))
+    if any(c.stock_type == 'reusable' for c, _ in locked) and due_date is None:
+        raise ValidationError('Expected return date is required when issuing returnable items.')
+    results = {}
+    for component, quantity in locked:
         changed = Component.objects.filter(pk=component.pk, available__gte=quantity).update(available=F('available') - quantity)
         if changed != 1:
             raise ValidationError('Stock changed. Review availability before issuing.')
@@ -178,6 +186,9 @@ def _safe_send_return_email(borrowing_id, received, damaged, missing, remarks):
 
 @transaction.atomic
 def accept_return(user, token, borrowing_id, received, damaged=0, close_issue=True, remarks=''):
+    from accounts.services import is_department_admin
+    if is_department_admin(user):
+        raise PermissionDenied('Department Admin accounts cannot accept returns.')
     staff_department_id(user)
     borrowing = Borrowing.objects.select_for_update().select_related('component').get(pk=borrowing_id)
     require_component_access(user, borrowing.component)

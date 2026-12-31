@@ -1,3 +1,5 @@
+from datetime import date as _d, timedelta as _td
+_DUE = _d.today() + _td(days=7)
 from uuid import uuid4
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError
@@ -44,7 +46,7 @@ class QuantityRequesterTests(TestCase):
         add_item(self.owner.user, uuid4(), self.led.pk, 19)
         add_item(self.owner.user, uuid4(), self.keyboard.pk, 3)
         cart = Cart.objects.get(requester=self.owner)
-        request = checkout(self.owner.user, cart.revision)
+        request = checkout(self.owner.user, cart.revision, expected_return_date=_DUE)
         self.assertEqual(set(request.lines.values_list('component_id', 'quantity')), {(self.led.pk,19),(self.keyboard.pk,3)})
         self.assertFalse(cart.lines.exists())
         self.led.refresh_from_db(); self.assertEqual(self.led.available, 100)
@@ -57,8 +59,8 @@ class QuantityRequesterTests(TestCase):
             handle_request(self.staff, request.pk, 'fulfill')
 
     def test_stale_stock_aborts_entire_request_issue(self):
-        request = create_request(self.owner.user, uuid4(), [(self.led.pk,90),(self.keyboard.pk,3)])
-        issue(self.staff, uuid4(), {self.led.pk:20}, 'OTHER')
+        request = create_request(self.owner.user, uuid4(), [(self.led.pk,90),(self.keyboard.pk,3)], expected_return_date=_DUE)
+        issue(self.staff, uuid4(), {self.led.pk:20}, 'OTHER', due_date=_DUE)
         before = Event.objects.count()
         with self.assertRaises(ValidationError):
             handle_request(self.staff, request.pk, 'fulfill')
@@ -85,13 +87,13 @@ class QuantityRequesterTests(TestCase):
     def test_request_now_custom_request_and_private_cart(self):
         own = add_item(self.owner.user,uuid4(),self.led.pk,2)
         other = add_item(self.other.user,uuid4(),self.keyboard.pk,1)
-        response = self.client.post(reverse('request_now',args=[self.keyboard.pk]),{'token':uuid4(),'quantity':3},follow=True)
+        response = self.client.post(reverse('request_now',args=[self.keyboard.pk]),{'token':uuid4(),'quantity':3,'expected_return_date':_DUE.isoformat()},follow=True)
         self.assertContains(response,'My requests')
         self.assertEqual(StockRequest.objects.get().lines.get().quantity,3)
         self.assertEqual(CartLine.objects.get(pk=own.pk).quantity,2)
         self.assertEqual(self.client.post(reverse('cart_update',args=[other.pk]),{'token':uuid4(),'quantity':2}).status_code,404)
         self.assertNotContains(self.client.get(reverse('view_cart')),self.keyboard.barcode)
-        response=self.client.post(reverse('new_request'),{'token':uuid4(),'lines-TOTAL_FORMS':1,'lines-INITIAL_FORMS':0,'lines-MAX_NUM_FORMS':10,'lines-0-item':self.led.pk,'lines-0-quantity':7})
+        response=self.client.post(reverse('new_request'),{'token':uuid4(),'expected_return_date':_DUE.isoformat(),'lines-TOTAL_FORMS':1,'lines-INITIAL_FORMS':0,'lines-MAX_NUM_FORMS':10,'lines-0-item':self.led.pk,'lines-0-quantity':7})
         self.assertRedirects(response,reverse('my_requests'))
         self.assertEqual(StockRequest.objects.first().lines.get().quantity,7)
 
@@ -101,7 +103,7 @@ class QuantityRequesterTests(TestCase):
         old=cart.revision
         update_item(self.owner.user,uuid4(),line.pk,10)
         with self.assertRaises(ValidationError): checkout(self.owner.user,old)
-        issue(self.staff,uuid4(),{self.led.pk:95},'OTHER')
+        issue(self.staff,uuid4(),{self.led.pk:95},'OTHER',due_date=_DUE)
         cart.refresh_from_db()
         with self.assertRaises(ValidationError): checkout(self.owner.user,cart.revision)
         self.assertEqual(CartLine.objects.get().quantity,10)
@@ -109,11 +111,11 @@ class QuantityRequesterTests(TestCase):
         self.assertFalse(StockRequest.objects.exists())
 
     def test_cancel_and_bulk_cancel_preserve_history_and_stock(self):
-        mine=create_request(self.owner.user,uuid4(),[(self.led.pk,3)])
-        other=create_request(self.other.user,uuid4(),[(self.led.pk,3)])
+        mine=create_request(self.owner.user,uuid4(),[(self.led.pk,3)],expected_return_date=_DUE)
+        other=create_request(self.other.user,uuid4(),[(self.led.pk,3)],expected_return_date=_DUE)
         self.assertEqual(self.client.post(reverse('requester_cancel',args=[other.pk])).status_code,404)
         cancel_request(self.owner.user,mine.pk)
-        for _ in range(21): create_request(self.owner.user,uuid4(),[(self.led.pk,1)])
+        for _ in range(21): create_request(self.owner.user,uuid4(),[(self.led.pk,1)],expected_return_date=_DUE)
         self.assertEqual(cancel_all_requests(self.owner.user),21)
         self.assertEqual(cancel_all_requests(self.owner.user),0)
         other.refresh_from_db(); self.assertEqual(other.status,'pending')
@@ -128,7 +130,7 @@ class QuantityRequesterTests(TestCase):
         other_staff=make_staff('me-quantity',department=dept)
         remote=receive(other_staff,uuid4(),'Red LED',9)
         self.assertEqual(remote.barcode,self.led.barcode)
-        request=create_request(self.owner.user,uuid4(),[(self.led.pk,2),(remote.pk,3)])
+        request=create_request(self.owner.user,uuid4(),[(self.led.pk,2),(remote.pk,3)],expected_return_date=_DUE)
         parts = StockRequest.objects.filter(submission_group=request.submission_group)
         self.assertEqual(parts.count(), 2)
         mine = parts.get(department=self.staff.staff_profile.department)

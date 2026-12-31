@@ -21,6 +21,7 @@ class StockRequest(models.Model):
     department = models.ForeignKey('inventory.Department', null=True, blank=True, on_delete=models.PROTECT)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     notes = models.CharField(max_length=400, blank=True)
+    expected_return_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     handled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT)
     handled_at = models.DateTimeField(null=True, blank=True)

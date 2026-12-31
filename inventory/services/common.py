@@ -33,6 +33,9 @@ def actor_role_label(user):
     if user.is_superuser:
         return 'superadmin'
     if user.is_staff:
+        sp = getattr(user, 'staff_profile', None)
+        if sp is not None and not sp.is_deleted and sp.status == 'approved' and sp.is_department_admin:
+            return 'dept_admin'
         return 'staff'
     return 'requester'
 
@@ -52,17 +55,23 @@ def record_audit(
     actor = user if (user is not None and getattr(user, 'is_authenticated', False)) else None
     resolved_name = actor_name or (actor.username if actor else 'anonymous')
     resolved_ip = ip_address if ip_address is not None else _audit_ip.get()
+    role_label = actor_role_label(actor)
+    resolved_dept = department if getattr(department, 'pk', None) else None
+    if resolved_dept is None and role_label == 'dept_admin':
+        sp = getattr(actor, 'staff_profile', None)
+        if sp is not None and getattr(sp, 'department_id', None):
+            resolved_dept = sp.department
     return AuditLog.objects.create(
         actor=actor,
         actor_name=resolved_name[:150],
-        actor_role=actor_role_label(actor),
+        actor_role=role_label,
         category=category,
         action=action[:64],
         target_type=target_type[:50],
         target_id=str(target_id)[:64],
         target_label=str(target_label)[:200],
-        department=department if getattr(department, 'pk', None) else None,
-        department_code=department.code[:20] if getattr(department, 'pk', None) else '',
+        department=resolved_dept,
+        department_code=resolved_dept.code[:20] if resolved_dept is not None else '',
         details=details,
         ip_address=resolved_ip,
     )

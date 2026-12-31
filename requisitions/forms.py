@@ -37,6 +37,7 @@ RequestLineFormSet = formset_factory(RequestLineForm, formset=BaseRequestLineFor
 
 
 class StockRequestForm(ActionForm):
+    expected_return_date = forms.DateField(required=False, widget=forms.DateInput(attrs={'type': 'date'}))
     notes = forms.CharField(max_length=400, required=False, label='Purpose / notes', widget=forms.Textarea(attrs={'rows': 3}))
 
 
@@ -48,6 +49,7 @@ class HandleRequestForm(forms.Form):
 
 class ItemQuantityForm(ActionForm):
     quantity = forms.IntegerField(min_value=1, max_value=1000000, initial=1)
+    expected_return_date = forms.DateField(required=False, widget=forms.DateInput(attrs={'type': 'date'}))
 
 
 class CancelUnitsForm(ActionForm):

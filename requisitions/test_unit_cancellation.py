@@ -1,3 +1,5 @@
+from datetime import date as _d, timedelta as _td
+_DUE = _d.today() + _td(days=7)
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
 from uuid import uuid4
@@ -20,7 +22,7 @@ class UnitCancellationTests(TestCase):
         self.other = submit_requester_signup('Other', 'UNIT02', 'CSE', 'unit2@iitbhilai.ac.in', 'B.Tech', 'Student-pass-2026')
         self.led = receive(self.staff, uuid4(), 'Red LED', 100)
         self.keyboard = receive(self.staff, uuid4(), 'Keyboard', 12, unit='units')
-        self.request = create_request(self.owner.user, uuid4(), [(self.led.pk,10),(self.keyboard.pk,3)])
+        self.request = create_request(self.owner.user, uuid4(), [(self.led.pk,10),(self.keyboard.pk,3)], expected_return_date=_DUE)
         self.led_line = self.request.lines.get(component=self.led)
         self.keyboard_line = self.request.lines.get(component=self.keyboard)
         self.url = reverse('requester_cancel_units', args=[self.request.pk])
@@ -127,7 +129,7 @@ class UnitCancellationTests(TestCase):
         self.assertEqual(self.request.cancellations.count(),1)
 
     def test_ownership_foreign_lines_roles_post_and_csrf(self):
-        other_request=create_request(self.other.user,uuid4(),[(self.led.pk,3)])
+        other_request=create_request(self.other.user,uuid4(),[(self.led.pk,3)],expected_return_date=_DUE)
         foreign_line=other_request.lines.get()
         with self.assertRaises(ValidationError): cancel_units(self.owner.user,self.request.pk,uuid4(),{self.led_line.pk:1,foreign_line.pk:1})
         self.assertEqual(self.client.get(self.url).status_code,405)
@@ -143,7 +145,7 @@ class UnitCancellationTests(TestCase):
 
     def test_closed_requests_cannot_be_partially_cancelled(self):
         for decision in ['fulfill','reject']:
-            request=create_request(self.owner.user,uuid4(),[(self.keyboard.pk,1)])
+            request=create_request(self.owner.user,uuid4(),[(self.keyboard.pk,1)],expected_return_date=_DUE)
             line=request.lines.get()
             handle_request(self.staff,request.pk,decision)
             with self.assertRaises(ValidationError): cancel_units(self.owner.user,request.pk,uuid4(),{line.pk:1})
@@ -155,7 +157,7 @@ class UnitCancellationTests(TestCase):
         self.led_line.refresh_from_db(); self.assertEqual(self.led_line.cancelled_quantity,10)
         totals=sum(entry.quantity for action in self.request.cancellations.all() for entry in action.lines.all())
         self.assertEqual(totals,13)
-        request=create_request(self.owner.user,uuid4(),[(self.led.pk,4)])
+        request=create_request(self.owner.user,uuid4(),[(self.led.pk,4)],expected_return_date=_DUE)
         line=request.lines.get()
         cancel_units(self.owner.user,request.pk,uuid4(),{line.pk:1})
         self.assertEqual(cancel_all_requests(self.owner.user),1)
@@ -179,7 +181,7 @@ class ConcurrentUnitCancellationTests(TransactionTestCase):
         staff=make_staff('concurrent-unit-cancel')
         owner=submit_requester_signup('Student','RACE01','CSE','unitrace@iitbhilai.ac.in','B.Tech','Student-pass-2026')
         component=receive(staff,uuid4(),'Keyboard',5,unit='units')
-        request=create_request(owner.user,uuid4(),[(component.pk,5)])
+        request=create_request(owner.user,uuid4(),[(component.pk,5)],expected_return_date=_DUE)
         line=request.lines.get()
         barrier=Barrier(2)
         def attempt(_):
@@ -201,7 +203,7 @@ class ConcurrentUnitCancellationTests(TransactionTestCase):
         staff=make_staff('cancel-issue-race')
         owner=submit_requester_signup('Student','RACE02','CSE','unitissuerace@iitbhilai.ac.in','B.Tech','Student-pass-2026')
         component=receive(staff,uuid4(),'Red LED',100)
-        request=create_request(owner.user,uuid4(),[(component.pk,10)])
+        request=create_request(owner.user,uuid4(),[(component.pk,10)],expected_return_date=_DUE)
         line=request.lines.get()
         barrier=Barrier(2)
         def attempt(cancel):

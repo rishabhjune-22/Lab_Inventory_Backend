@@ -1,4 +1,5 @@
 """Validation, storage, and soft-delete helpers for ItemType / component photos."""
+import io
 import os
 from uuid import uuid4
 
@@ -9,6 +10,9 @@ from django.utils import timezone
 from .common import record_audit
 
 MAX_IMAGE_BYTES = 10 * 1024 * 1024  # 10 MB per image
+MAX_IMAGE_DIMENSION = 1600  # Max width or height (px) for uploaded photos
+JPEG_QUALITY = 85
+WEBP_QUALITY = 85
 ALLOWED_EXTENSIONS = {'.jpg', '.jpeg', '.png', '.webp', '.gif'}
 
 
@@ -43,10 +47,57 @@ def validate_image_file(uploaded_file):
     return ext
 
 
+def compress_image_bytes(data: bytes, ext: str, max_dimension: int = MAX_IMAGE_DIMENSION) -> bytes:
+    """Compress and cap resolution of raster image bytes without visibly reducing quality.
+
+    - Applies EXIF orientation before stripping camera metadata.
+    - Caps longest edge at max_dimension using Lanczos resampling (never upscales).
+    - Skips animated GIF/WebP so animations are preserved.
+    - Only returns the compressed bytes if strictly smaller than the original.
+    - Falls back to original bytes on truncated/unrecognized payloads.
+    """
+    if not data:
+        return data
+    ext = (ext or '').lower()
+    try:
+        from PIL import Image, ImageOps, UnidentifiedImageError
+    except ImportError:
+        return data
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            if getattr(im, 'is_animated', False) and getattr(im, 'n_frames', 1) > 1:
+                return data
+            orig_format = (im.format or '').upper()
+            im = ImageOps.exif_transpose(im)
+            if max(im.size) > max_dimension:
+                im.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
+            out = io.BytesIO()
+            if ext in ('.jpg', '.jpeg') or orig_format == 'JPEG':
+                if im.mode not in ('RGB', 'L'):
+                    im = im.convert('RGB')
+                im.save(
+                    out, format='JPEG', quality=JPEG_QUALITY,
+                    optimize=True, progressive=True, subsampling=1,
+                )
+            elif ext == '.png' or orig_format == 'PNG':
+                im.save(out, format='PNG', optimize=True, compress_level=9)
+            elif ext == '.webp' or orig_format == 'WEBP':
+                im.save(out, format='WEBP', quality=WEBP_QUALITY, method=6)
+            elif ext == '.gif' or orig_format == 'GIF':
+                im.save(out, format='GIF', optimize=True)
+            else:
+                return data
+            compressed = out.getvalue()
+            return compressed if (compressed and len(compressed) < len(data)) else data
+    except (UnidentifiedImageError, OSError, ValueError):
+        return data
+
+
 def _build_safe_file(uploaded_file, ext):
     if hasattr(uploaded_file, 'seek'):
         uploaded_file.seek(0)
-    data = uploaded_file.read()
+    raw = uploaded_file.read()
+    data = compress_image_bytes(raw, ext)
     return ContentFile(data, name=f'{uuid4().hex}{ext}')
 
 

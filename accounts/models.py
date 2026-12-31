@@ -16,6 +16,7 @@ class StaffProfile(models.Model):
     email = models.EmailField(max_length=150, unique=True)
     department = models.ForeignKey(Department, on_delete=models.PROTECT, related_name='staff_profiles')
     designation = models.CharField(max_length=120)
+    is_department_admin = models.BooleanField(default=False, db_default=False, db_index=True)
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
     requested_at = models.DateTimeField(auto_now_add=True)
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='reviewed_staff_profiles')

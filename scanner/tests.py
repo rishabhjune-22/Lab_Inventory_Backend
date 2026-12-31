@@ -1,3 +1,5 @@
+from datetime import date as _d, timedelta as _td
+_DUE = _d.today() + _td(days=7)
 import json
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
@@ -44,7 +46,7 @@ class ScannerAPITests(TestCase):
         return {'HTTP_AUTHORIZATION':'Bearer '+session['access'],'HTTP_X_DEVICE_ID':session['device_id'],'HTTP_X_DEPARTMENT_ID':str(department or self.staff.staff_profile.department_id)}
 
     def payload(self,items=None):
-        return {'client_tx_id':str(uuid4()),'device_id':'ANDROID-TEST','recipient_id':'ROLL01','purpose':'Lab practical','items':items or [{'barcode':self.led.barcode,'quantity':3},{'barcode':self.keyboard.barcode,'quantity':2}]}
+        return {'client_tx_id':str(uuid4()),'device_id':'ANDROID-TEST','recipient_id':'ROLL01','purpose':'Lab practical','expected_return_date':_DUE.isoformat(),'items':items or [{'barcode':self.led.barcode,'quantity':3},{'barcode':self.keyboard.barcode,'quantity':2}]}
 
     def submit(self,payload=None,key=None,headers=None):
         headers=dict(headers or self.headers); headers['HTTP_IDEMPOTENCY_KEY']=str(key or uuid4())
@@ -116,7 +118,7 @@ class ScannerAPITests(TestCase):
             self.assertEqual(self.submit(self.payload([{'barcode':self.led.barcode,'quantity':quantity}])).status_code,400)
 
     def test_web_issue_is_visible_in_app_and_returns_update_web_borrowing(self):
-        loan=issue(self.staff,uuid4(),{self.keyboard.pk:3},'ROLL01')[self.keyboard.pk][0]
+        loan=issue(self.staff,uuid4(),{self.keyboard.pk:3},'ROLL01',due_date=_DUE)[self.keyboard.pk][0]
         active=self.client.get('/api/v1/transactions/active-issues/',{'barcode':self.keyboard.barcode},**self.headers).json()
         self.assertEqual(active['active_issues'][0]['issue_transaction_id'],f'BOR-{loan.pk}')
         key=uuid4();headers=dict(self.headers,HTTP_IDEMPOTENCY_KEY=str(key))
@@ -133,7 +135,7 @@ class ScannerAPITests(TestCase):
         self.assertEqual(self.post('transactions/return/',body,headers).status_code,400)
 
     def test_partial_return_leaves_remainder_open_and_cannot_access_foreign_loan(self):
-        loan=issue(self.staff,uuid4(),{self.led.pk:5},'ROLL01')[self.led.pk][0]
+        loan=issue(self.staff,uuid4(),{self.led.pk:5},'ROLL01',due_date=_DUE)[self.led.pk][0]
         body={'client_tx_id':str(uuid4()),'device_id':'ANDROID-TEST','issue_transaction_id':f'BOR-{loan.pk}','barcode':self.led.barcode,'return_quantity':2,'condition':'GOOD'}
         headers=dict(self.headers,HTTP_IDEMPOTENCY_KEY=str(uuid4()))
         self.assertEqual(self.post('transactions/return/',body,headers).status_code,201)
@@ -183,7 +185,7 @@ class ConcurrentScannerTests(TransactionTestCase):
         component=receive(staff,uuid4(),'Red LED',3)
         login=Client().post('/api/v1/auth/login/',json.dumps({'username':staff.email,'password':'Scanner-pass-2026','device_id':'PHONE','device_label':'Phone'}),content_type='application/json').json()
         headers={'HTTP_AUTHORIZATION':'Bearer '+login['access'],'HTTP_X_DEVICE_ID':'PHONE','HTTP_IDEMPOTENCY_KEY':str(uuid4())}
-        body=json.dumps({'client_tx_id':str(uuid4()),'device_id':'PHONE','recipient_id':'ROLL01','purpose':'Race test','items':[{'barcode':component.barcode,'quantity':2}]})
+        body=json.dumps({'client_tx_id':str(uuid4()),'device_id':'PHONE','recipient_id':'ROLL01','purpose':'Race test','expected_return_date':_DUE.isoformat(),'items':[{'barcode':component.barcode,'quantity':2}]})
         barrier=Barrier(2)
         def attempt(_):
             close_old_connections()

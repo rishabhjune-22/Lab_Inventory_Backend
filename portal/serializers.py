@@ -27,9 +27,11 @@ class SelectionSerializer(serializers.Serializer):
 class RequestSerializer(serializers.Serializer):
     token = serializers.UUIDField()
     notes = serializers.CharField(max_length=400, required=False, allow_blank=True, default='')
+    expected_return_date = serializers.DateField(required=False, allow_null=True, default=None)
     lines = SelectionSerializer(many=True, allow_empty=False, max_length=100)
 
 
 class CheckoutSerializer(serializers.Serializer):
     revision = serializers.UUIDField()
     notes = serializers.CharField(max_length=400, required=False, allow_blank=True, default='')
+    expected_return_date = serializers.DateField(required=False, allow_null=True, default=None)

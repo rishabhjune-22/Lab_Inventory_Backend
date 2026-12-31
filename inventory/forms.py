@@ -30,12 +30,44 @@ class DepartmentForm(ClassificationForm):
         fields = ['name', 'code', 'description']
         help_texts = {'code': CODE_HELP}
 
+    def __init__(self, *args, is_create=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.is_create = is_create
+        if is_create and not self.instance.pk:
+            self.fields['create_dept_admin'] = forms.BooleanField(
+                required=False, initial=True,
+                label='Create Department Admin account',
+                help_text='Automatically creates a login account for this department (e.g. dept_ee@iitbhilai.ac.in).',
+            )
+            self.fields['admin_email'] = forms.EmailField(
+                required=False, max_length=150,
+                label='Department Admin email (optional)',
+                help_text='Leave blank to auto-use dept_<code>@iitbhilai.ac.in.',
+            )
+            self.fields['admin_password'] = forms.CharField(
+                required=False, strip=False,
+                label='Department Admin password (optional)',
+                widget=forms.PasswordInput(attrs={'autocomplete': 'new-password'}),
+                help_text='Leave blank to generate a secure temporary password.',
+            )
+
+    def clean_admin_email(self):
+        raw = (self.cleaned_data.get('admin_email') or '').strip()
+        if not raw:
+            return ''
+        return validate_institute_email(raw)
+
 
 class CategoryForm(ClassificationForm):
     class Meta:
         model = Category
-        fields = ['name', 'code', 'description']
-        help_texts = {'code': CODE_HELP}
+        fields = ['name', 'code', 'department', 'description']
+        help_texts = {'code': CODE_HELP, 'department': 'Optional. Scopes this category to a department.'}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['department'].required = False
+        self.fields['department'].queryset = Department.objects.filter(is_active=True, is_deleted=False)
 
 
 class SubCategoryForm(ClassificationForm):

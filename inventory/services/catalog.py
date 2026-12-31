@@ -15,8 +15,18 @@ def save_catalog(user, token, instance):
         if instance.pk:
             require_component_access(user, Component.objects.get(pk=instance.pk))
         instance.department = receipt_department(user, instance.department)
+    from accounts.services import dept_admin_department_id
     if isinstance(instance, Department) and not user.is_superuser:
         raise PermissionDenied('Only a superadmin can create or edit departments.')
+    da_dept = dept_admin_department_id(user)
+    if da_dept is not None:
+        if isinstance(instance, Category):
+            if instance.pk and instance.department_id != da_dept:
+                raise PermissionDenied('You can only edit categories belonging to your own department.')
+            instance.department_id = da_dept
+        elif isinstance(instance, SubCategory):
+            if instance.category_id and instance.category.department_id != da_dept:
+                raise PermissionDenied('You can only manage sub categories under your own department categories.')
     Operation.objects.create(token=token)
     model = type(instance)
     is_new = instance.pk is None
@@ -145,8 +155,8 @@ def _soft_delete_target(user, kind, pk):
         staff_department_id(user)
         return Component, 'catalog', 'component'
     if kind in ('course', 'branch', 'specialization'):
-        if not user.is_superuser:
-            raise PermissionDenied('Only a superadmin can delete academic options.')
+        from accounts.services import require_admin_or_dept_admin
+        require_admin_or_dept_admin(user)
         from accounts.models import AcademicBranch, Course, Specialization
         mapping = {
             'course': (Course, 'course'),
@@ -158,6 +168,39 @@ def _soft_delete_target(user, kind, pk):
     raise ValidationError('Soft delete is only supported for item types, departments, courses, branches, and specializations.')
 
 
+def _check_dept_admin_catalog_access(user, obj):
+    from accounts.services import dept_admin_department_id
+    from accounts.models import AcademicBranch, Course, Specialization
+    da_dept = dept_admin_department_id(user)
+    if da_dept is None:
+        return
+    if isinstance(obj, Category) and obj.department_id != da_dept:
+        raise PermissionDenied('You can only modify categories belonging to your own department.')
+    if isinstance(obj, SubCategory) and obj.category.department_id != da_dept:
+        raise PermissionDenied('You can only modify sub categories under your own department.')
+    if isinstance(obj, AcademicBranch) and obj.department_id != da_dept:
+        raise PermissionDenied('You can only modify branches belonging to your own department.')
+    if isinstance(obj, Specialization) and (not obj.academic_branch_id or obj.academic_branch.department_id != da_dept):
+        raise PermissionDenied('You can only modify specializations belonging to your own department.')
+    if isinstance(obj, Course):
+        branch_depts = set(obj.branches.values_list('department_id', flat=True))
+        if not branch_depts or branch_depts != {da_dept}:
+            raise PermissionDenied('Department Admins can only delete or restore courses exclusive to their own department.')
+
+
+def _catalog_audit_department(obj):
+    from accounts.models import AcademicBranch, Specialization
+    if isinstance(obj, Department):
+        return obj
+    if isinstance(obj, (Component, Category, AcademicBranch)):
+        return obj.department
+    if isinstance(obj, SubCategory):
+        return obj.category.department
+    if isinstance(obj, Specialization) and obj.academic_branch_id:
+        return obj.academic_branch.department
+    return None
+
+
 @transaction.atomic
 def soft_delete_catalog(user, token, kind, pk):
     model, category, target_type = _soft_delete_target(user, kind, pk)
@@ -165,6 +208,7 @@ def soft_delete_catalog(user, token, kind, pk):
     obj = get_object_or_404(model.objects.select_for_update(), pk=pk)
     if isinstance(obj, Component):
         require_component_access(user, obj)
+    _check_dept_admin_catalog_access(user, obj)
     if obj.is_deleted:
         raise ValidationError('This record is already deleted.')
     obj.is_deleted = True
@@ -182,7 +226,7 @@ def soft_delete_catalog(user, token, kind, pk):
     record_audit(
         user, category, f'{target_type}_soft_delete',
         target_type=target_type, target_id=obj.pk, target_label=label,
-        department=obj if isinstance(obj, Department) else None,
+        department=_catalog_audit_department(obj),
         details=f'Soft-deleted {label} (is_deleted=True)',
     )
     return obj
@@ -195,6 +239,7 @@ def restore_catalog(user, token, kind, pk):
     obj = get_object_or_404(model.objects.select_for_update(), pk=pk)
     if isinstance(obj, Component):
         require_component_access(user, obj)
+    _check_dept_admin_catalog_access(user, obj)
     if not obj.is_deleted:
         raise ValidationError('This record is already active.')
     obj.is_deleted = False
@@ -212,7 +257,7 @@ def restore_catalog(user, token, kind, pk):
     record_audit(
         user, category, f'{target_type}_restore',
         target_type=target_type, target_id=obj.pk, target_label=label,
-        department=obj if isinstance(obj, Department) else None,
+        department=_catalog_audit_department(obj),
         details=f'Restored {label} (is_deleted=False)',
     )
     return obj

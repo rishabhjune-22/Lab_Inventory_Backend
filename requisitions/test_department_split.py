@@ -1,3 +1,5 @@
+from datetime import date as _d, timedelta as _td
+_DUE = _d.today() + _td(days=7)
 from importlib import import_module
 from types import SimpleNamespace
 from uuid import uuid4
@@ -31,7 +33,7 @@ class DepartmentSplitTests(TestCase):
         self.selections = [(self.led.pk,7),(self.tool.pk,3),(self.keyboard.pk,2)]
 
     def test_submission_splits_lines_and_staff_queues_with_no_foreign_item_leaks(self):
-        root = create_request(self.owner.user,uuid4(),self.selections,'Shared practical')
+        root = create_request(self.owner.user,uuid4(),self.selections,'Shared practical',expected_return_date=_DUE)
         parts = StockRequest.objects.filter(submission_group=root.submission_group)
         self.assertEqual(parts.count(),2)
         cse,me = parts.get(department=self.cse),parts.get(department=self.me)
@@ -55,7 +57,7 @@ class DepartmentSplitTests(TestCase):
                 self.assertContains(page,part.department.name)
 
     def test_each_department_can_issue_or_reject_its_part_independently(self):
-        root=create_request(self.owner.user,uuid4(),self.selections)
+        root=create_request(self.owner.user,uuid4(),self.selections,expected_return_date=_DUE)
         cse=StockRequest.objects.get(submission_group=root.submission_group,department=self.cse)
         me=StockRequest.objects.get(submission_group=root.submission_group,department=self.me)
         handle_request(self.cse_staff,cse.pk,'fulfill')
@@ -68,7 +70,7 @@ class DepartmentSplitTests(TestCase):
         with self.assertRaises(PermissionDenied):handle_request(self.me_staff,cse.pk,'fulfill')
 
     def test_requester_unit_cancellation_does_not_change_other_department_part(self):
-        root=create_request(self.owner.user,uuid4(),self.selections)
+        root=create_request(self.owner.user,uuid4(),self.selections,expected_return_date=_DUE)
         cse=StockRequest.objects.get(submission_group=root.submission_group,department=self.cse)
         me=StockRequest.objects.get(submission_group=root.submission_group,department=self.me)
         line=cse.lines.get(component=self.led)
@@ -83,7 +85,7 @@ class DepartmentSplitTests(TestCase):
         for pk,amount in self.selections:add_item(self.owner.user,uuid4(),pk,amount)
         cart=Cart.objects.get(requester=self.owner);token=cart.revision
         self.client.force_login(self.owner.user)
-        response=self.client.post(reverse('cart_checkout'),{'token':token,'notes':'Split these'},follow=True)
+        response=self.client.post(reverse('cart_checkout'),{'token':token,'notes':'Split these','expected_return_date':_DUE.isoformat()},follow=True)
         self.assertEqual(StockRequest.objects.count(),2)
         for part in StockRequest.objects.all():self.assertContains(response,part.reference)
         self.assertFalse(cart.lines.exists())
@@ -94,8 +96,8 @@ class DepartmentSplitTests(TestCase):
     def test_invalid_stock_and_replayed_submission_cannot_create_extra_parts(self):
         with self.assertRaises(ValidationError):create_request(self.owner.user,uuid4(),[(self.led.pk,5),(self.tool.pk,13)])
         self.assertFalse(StockRequest.objects.exists())
-        token=uuid4();create_request(self.owner.user,token,self.selections)
-        with self.assertRaises(IntegrityError):create_request(self.owner.user,token,self.selections)
+        token=uuid4();create_request(self.owner.user,token,self.selections,expected_return_date=_DUE)
+        with self.assertRaises(IntegrityError):create_request(self.owner.user,token,self.selections,expected_return_date=_DUE)
         self.assertEqual(StockRequest.objects.count(),2)
         self.assertEqual(RequestLine.objects.count(),3)
 

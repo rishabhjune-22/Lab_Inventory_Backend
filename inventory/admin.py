@@ -28,8 +28,11 @@ class DepartmentAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
 
 @admin.register(Category)
 class CategoryAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
-    list_display = ('code', 'name')
+    list_display = ('code', 'name', 'department')
+    list_filter = ('department',)
     search_fields = ('code', 'name', 'description')
+    list_select_related = ('department',)
+    autocomplete_fields = ('department',)
 
 
 @admin.register(Recipient)

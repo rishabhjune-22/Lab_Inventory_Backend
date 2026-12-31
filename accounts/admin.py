@@ -21,11 +21,12 @@ class StaffProfileAdmin(SoftDeleteAdminMixin, admin.ModelAdmin):
         'department',
         'designation',
         'status',
+        'is_department_admin',
         'has_reports_access',
         'is_deleted',
         'requested_at',
     )
-    list_filter = ('status', 'is_deleted', 'department')
+    list_filter = ('status', 'is_department_admin', 'is_deleted', 'department')
     search_fields = ('full_name', 'email', 'designation', 'user__username')
     list_select_related = ('user', 'department', 'reviewed_by', 'deleted_by')
     readonly_fields = ('requested_at', 'reviewed_at', 'deleted_at', 'deleted_by')

@@ -35,6 +35,7 @@ class Category(models.Model):
     name = models.CharField(max_length=120, unique=True)
     code = models.CharField(max_length=15, unique=True, validators=[code_validator])
     description = models.TextField(blank=True)
+    department = models.ForeignKey('Department', null=True, blank=True, on_delete=models.PROTECT, related_name='categories')
     is_deleted = models.BooleanField(default=False, db_default=False, db_index=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name='deleted_inventory_categorys')

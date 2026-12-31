@@ -80,7 +80,7 @@ def remove_item(user, token, line_id):
 
 
 @transaction.atomic
-def checkout(user, revision, notes=''):
+def checkout(user, revision, notes='', expected_return_date=None):
     profile = requester_profile(user)
     if StockRequest.objects.filter(requester=profile, token=revision).exists():
         raise ValidationError('This cart was already submitted. Check My requests.')
@@ -90,7 +90,7 @@ def checkout(user, revision, notes=''):
     lines = list(cart.lines.values_list('component_id', 'quantity'))
     if not lines:
         raise ValidationError('Your cart is empty. Add an in-stock item first.')
-    created = create_request(user, revision, lines, notes)
+    created = create_request(user, revision, lines, notes, expected_return_date=expected_return_date)
     cart.lines.all().delete()
     touch(cart)
     record_audit(user, 'request', 'cart_checkout', target_type='cart', target_id=cart.pk, target_label=f'Cart #{cart.pk}', details=f'Submitted {len(lines)} cart line(s)')

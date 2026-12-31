@@ -20,7 +20,7 @@ def validate_stock(component, quantity):
 
 
 @transaction.atomic
-def create_request(user, token, lines, notes=''):
+def create_request(user, token, lines, notes='', expected_return_date=None):
     from inventory.models import Component
     profile = requester_profile(user)
     if not 1 <= len(lines) <= 100:
@@ -40,6 +40,8 @@ def create_request(user, token, lines, notes=''):
         if pk not in components:
             raise ValidationError('One of the selected item types no longer exists.')
         validate_stock(components[pk], quantity)
+    if any(components[pk].stock_type == 'reusable' for pk, _ in lines) and not expected_return_date:
+        raise ValidationError('Expected return date is required for returnable items.')
     groups = {}
     for pk, quantity in lines:
         groups.setdefault(components[pk].department_id, []).append((pk, quantity))
@@ -47,6 +49,7 @@ def create_request(user, token, lines, notes=''):
     for department_id, selected in groups.items():
         request = StockRequest.objects.create(
             requester=profile, token=token if not requests else uuid4(), notes=notes,
+            expected_return_date=expected_return_date if any(components[pk].stock_type == 'reusable' for pk, _ in selected) else None,
             submission_group=token, department=components[selected[0][0]].department,
         )
         for pk, quantity in selected:
@@ -68,8 +71,11 @@ def create_request(user, token, lines, notes=''):
 def handle_request(user, request_id, decision, staff_notes='', expected_return_date=None):
     from collections import Counter
     from inventory.quantity import issue
+    from accounts.services import is_department_admin
     if not user.is_authenticated or not user.is_active or not (user.is_staff or user.is_superuser):
         raise PermissionDenied('Only staff can issue or reject requests.')
+    if is_department_admin(user):
+        raise PermissionDenied('Department Admin accounts can view requests only and cannot issue or reject requests.')
     request = requests_for(user).select_for_update().select_related('requester').filter(pk=request_id).first()
     if request is None:
         raise PermissionDenied('This request contains inventory outside your assigned department.')
@@ -83,7 +89,8 @@ def handle_request(user, request_id, decision, staff_notes='', expected_return_d
         for line in lines:
             if line.remaining_quantity:
                 selections[line.component_id] += line.remaining_quantity
-        results = issue(user, uuid4(), selections, request.requester.roll_number, expected_return_date, f'{request.reference}; {staff_notes}'[:400])
+        due = expected_return_date or request.expected_return_date
+        results = issue(user, uuid4(), selections, request.requester.roll_number, due, f'{request.reference}; {staff_notes}'[:400])
         for line in lines:
             if not line.remaining_quantity:
                 continue

@@ -55,7 +55,7 @@ def new_request(request):
         if form_valid and lines_valid:
             selected = [(line.cleaned_data['item'].pk, line.cleaned_data['quantity']) for line in lines.forms if line.cleaned_data]
             try:
-                created = create_request(request.user, form.cleaned_data['token'], selected, form.cleaned_data['notes'])
+                created = create_request(request.user, form.cleaned_data['token'], selected, form.cleaned_data['notes'], expected_return_date=form.cleaned_data.get('expected_return_date'))
             except ValidationError as error:
                 form.add_error(None, error)
             except IntegrityError:
@@ -153,7 +153,7 @@ def request_now(request, pk):
     form = ItemQuantityForm(request.POST)
     if form.is_valid():
         try:
-            created = create_request(request.user, form.cleaned_data['token'], [(pk, form.cleaned_data['quantity'])])
+            created = create_request(request.user, form.cleaned_data['token'], [(pk, form.cleaned_data['quantity'])], expected_return_date=form.cleaned_data.get('expected_return_date'))
         except (ValidationError, IntegrityError, OperationalError) as error:
             action_error(request, error)
         else:
@@ -231,7 +231,7 @@ def cart_checkout(request):
     form = StockRequestForm(request.POST)
     if form.is_valid():
         try:
-            created = checkout(request.user, form.cleaned_data['token'], form.cleaned_data['notes'])
+            created = checkout(request.user, form.cleaned_data['token'], form.cleaned_data['notes'], expected_return_date=form.cleaned_data.get('expected_return_date'))
         except (ValidationError, IntegrityError, OperationalError) as error:
             action_error(request, error)
         else:

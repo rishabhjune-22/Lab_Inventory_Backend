@@ -13,6 +13,49 @@ def require_superadmin(user):
         raise PermissionDenied('Only a superadmin can manage staff approvals and departments.')
 
 
+def is_department_admin(user):
+    if not user or not getattr(user, 'is_authenticated', False) or not user.is_active or not user.is_staff or user.is_superuser:
+        return False
+    return StaffProfile.objects.filter(user=user, status=StaffProfile.Status.APPROVED, is_deleted=False, is_department_admin=True).exists()
+
+
+def dept_admin_department_id(user):
+    if not is_department_admin(user):
+        return None
+    return StaffProfile.objects.filter(user=user, status=StaffProfile.Status.APPROVED, is_deleted=False, is_department_admin=True).values_list('department_id', flat=True).first()
+
+
+def require_admin_or_dept_admin(user):
+    if not user or not getattr(user, 'is_authenticated', False) or not user.is_active:
+        raise PermissionDenied('Administrator access is required.')
+    if user.is_superuser:
+        return None
+    dept_id = dept_admin_department_id(user)
+    if dept_id is not None:
+        return dept_id
+    raise PermissionDenied('Superadmin or Department Admin access is required.')
+
+
+def user_belongs_to_department(user, dept_id):
+    from .models import RequesterProfile
+    if dept_id is None:
+        return True
+    if StaffProfile.objects.filter(user=user, department_id=dept_id, is_deleted=False).exists():
+        return True
+    return RequesterProfile.objects.filter(user=user, branch_option__department_id=dept_id, is_deleted=False).exists()
+
+
+def require_can_manage_user(admin, target_user):
+    admin_dept = require_admin_or_dept_admin(admin)
+    if admin_dept is None:
+        return None
+    if target_user.is_superuser or is_department_admin(target_user):
+        raise PermissionDenied('Department Admins cannot manage superadmin or department admin accounts.')
+    if not user_belongs_to_department(target_user, admin_dept):
+        raise PermissionDenied('This user does not belong to your department.')
+    return admin_dept
+
+
 @transaction.atomic
 def submit_signup(full_name, email, department, designation, password):
     User = get_user_model()
@@ -37,10 +80,12 @@ def submit_signup(full_name, email, department, designation, password):
 
 @transaction.atomic
 def review_signup(admin, profile_id, decision, notes=''):
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     if decision not in ['approve', 'reject']:
         raise ValidationError('Choose approve or reject.')
     profile = StaffProfile.objects.select_for_update().select_related('user').get(pk=profile_id)
+    if admin_dept is not None and profile.department_id != admin_dept:
+        raise PermissionDenied('You can only review staff applications for your own department.')
     if profile.is_deleted:
         raise ValidationError('This staff record has been deleted.')
     if profile.status != StaffProfile.Status.PENDING:
@@ -69,9 +114,14 @@ def review_signup(admin, profile_id, decision, notes=''):
 
 @transaction.atomic
 def manage_staff_account(admin, profile_id, action, token, notes=''):
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     profile = StaffProfile.objects.select_for_update().get(pk=profile_id)
     user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
+    if admin_dept is not None:
+        if profile.department_id != admin_dept:
+            raise PermissionDenied('You can only manage staff accounts in your own department.')
+        if profile.is_department_admin or user.is_superuser:
+            raise PermissionDenied('Department Admins cannot manage superadmin or department admin accounts.')
     if user.is_superuser or user.pk == admin.pk:
         raise ValidationError('Superadmin accounts cannot be changed through staff management.')
     if profile.is_deleted:
@@ -123,9 +173,14 @@ def revoke_user_sessions(user, reason='revoked'):
 
 @transaction.atomic
 def soft_delete_staff(admin, profile_id, token, notes=''):
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     profile = StaffProfile.objects.select_for_update().get(pk=profile_id)
     user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
+    if admin_dept is not None:
+        if profile.department_id != admin_dept:
+            raise PermissionDenied('You can only delete staff accounts in your own department.')
+        if profile.is_department_admin or user.is_superuser:
+            raise PermissionDenied('Department Admins cannot delete superadmin or department admin accounts.')
     if user.is_superuser or user.pk == admin.pk:
         raise ValidationError('Superadmin accounts cannot be deleted through staff management.')
     if not token or StaffAccountAction.objects.filter(token=token).exists():
@@ -236,7 +291,9 @@ def _safe_send_account_created(profile_pk, created_by_admin):
 @transaction.atomic
 def create_requester_by_admin(admin, token, full_name, roll_number, branch, email, course, password, specialization=None, contact_number=''):
     from inventory.models import Operation
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
+    if admin_dept is not None and getattr(branch, 'department_id', None) != admin_dept:
+        raise PermissionDenied('Department Admins can only create requesters under their own department branches.')
     Operation.objects.create(token=token)
     return submit_requester_signup(
         full_name, roll_number, branch, email, course, password,
@@ -249,9 +306,14 @@ def update_requester(admin, profile_id, token, full_name, roll_number, branch, e
     from inventory.models import Operation, Recipient
     from inventory.validators import validate_recipient_id
     from .models import AcademicBranch, Course, RequesterProfile, Specialization
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
-    profile = RequesterProfile.objects.select_for_update().select_related('user', 'recipient').get(pk=profile_id)
+    profile = RequesterProfile.objects.select_for_update().select_related('user', 'recipient', 'branch_option').get(pk=profile_id)
+    if admin_dept is not None:
+        if (profile.branch_option.department_id if profile.branch_option_id else None) != admin_dept:
+            raise PermissionDenied('You can only edit requesters in your own department.')
+        if getattr(branch, 'department_id', None) != admin_dept:
+            raise PermissionDenied('Department Admins can only assign branches belonging to their own department.')
     if profile.is_deleted:
         raise ValidationError('This requester record has been deleted.')
     User = get_user_model()
@@ -318,9 +380,11 @@ def update_requester(admin, profile_id, token, full_name, roll_number, branch, e
 def set_requester_active(admin, profile_id, token, active):
     from inventory.models import Operation
     from .models import RequesterProfile
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
-    profile = RequesterProfile.objects.select_for_update().get(pk=profile_id)
+    profile = RequesterProfile.objects.select_for_update().select_related('branch_option').get(pk=profile_id)
+    if admin_dept is not None and (profile.branch_option.department_id if profile.branch_option_id else None) != admin_dept:
+        raise PermissionDenied('You can only manage requesters in your own department.')
     if profile.is_deleted:
         raise ValidationError('This requester record has been deleted.')
     user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
@@ -346,9 +410,11 @@ def set_requester_active(admin, profile_id, token, active):
 def soft_delete_requester(admin, profile_id, token, notes=''):
     from inventory.models import Operation
     from .models import RequesterProfile
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
-    profile = RequesterProfile.objects.select_for_update().get(pk=profile_id)
+    profile = RequesterProfile.objects.select_for_update().select_related('branch_option').get(pk=profile_id)
+    if admin_dept is not None and (profile.branch_option.department_id if profile.branch_option_id else None) != admin_dept:
+        raise PermissionDenied('You can only delete requesters in your own department.')
     if profile.is_deleted:
         raise ValidationError('This requester account is already deleted.')
     user = get_user_model().objects.select_for_update().get(pk=profile.user_id)
@@ -406,7 +472,19 @@ def assign_staff_department(admin, token, user_id, full_name, email, department,
 def save_education_option(admin, token, instance, branches=None):
     from inventory.models import Operation
     from .models import AcademicBranch, Course, Specialization
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
+    if admin_dept is not None:
+        if isinstance(instance, AcademicBranch):
+            if instance.pk and instance.department_id != admin_dept:
+                raise PermissionDenied('You can only edit branches in your own department.')
+            instance.department_id = admin_dept
+        elif isinstance(instance, Specialization):
+            if not instance.academic_branch_id or instance.academic_branch.department_id != admin_dept:
+                raise PermissionDenied('You can only manage specializations for branches in your own department.')
+        elif isinstance(instance, Course):
+            selected = list(branches) if branches is not None else []
+            if any(b.department_id != admin_dept for b in selected):
+                raise PermissionDenied('Department Admins can only assign branches from their own department.')
     if not isinstance(instance, (AcademicBranch, Course, Specialization)):
         raise ValidationError('Choose a branch, course, or specialization.')
     Operation.objects.create(token=token)
@@ -442,6 +520,8 @@ def can_view_reports(user):
         return False
     if user.is_superuser:
         return True
+    if is_department_admin(user):
+        return True
     return bool(user.is_staff and user.groups.filter(name=REPORTS_GROUP_NAME).exists())
 
 
@@ -453,9 +533,11 @@ def require_reports_access(user):
 @transaction.atomic
 def set_staff_reports_access(admin, profile_id, token, enabled):
     from inventory.models import Operation
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
     profile = StaffProfile.objects.select_for_update().select_related('user', 'department').get(pk=profile_id)
+    if admin_dept is not None and profile.department_id != admin_dept:
+        raise PermissionDenied('You can only manage Reports/Analytics access for staff in your own department.')
     if profile.is_deleted:
         raise ValidationError('This staff record has been deleted.')
     user = profile.user
@@ -491,7 +573,12 @@ def available_roles(user):
     )
     has_requester = RequesterProfile.objects.filter(user=user, is_deleted=False).exists()
     if has_staff:
-        roles.append('superadmin' if user.is_superuser else 'staff')
+        if user.is_superuser:
+            roles.append('superadmin')
+        elif staff_prof is not None and staff_prof.is_department_admin and not staff_prof.is_deleted and staff_prof.status == StaffProfile.Status.APPROVED:
+            roles.append('dept_admin')
+        else:
+            roles.append('staff')
     if has_requester:
         roles.append('requester')
     return roles
@@ -504,6 +591,8 @@ def effective_role(user, session=None):
     chosen = (session.get('active_role') if session is not None else None) or ''
     if chosen == 'staff' and 'superadmin' in roles:
         return 'superadmin'
+    if chosen == 'staff' and 'dept_admin' in roles:
+        return 'dept_admin'
     if chosen in roles:
         return chosen
     return roles[0]
@@ -514,10 +603,13 @@ def grant_requester_to_user(admin, token, user_id, roll_number, course, branch, 
     from inventory.models import Operation, Recipient
     from inventory.validators import validate_recipient_id
     from .models import AcademicBranch, Course, RequesterProfile, Specialization
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
     User = get_user_model()
     user = User.objects.select_for_update().get(pk=user_id)
+    if admin_dept is not None:
+        if user.is_superuser or is_department_admin(user) or not user_belongs_to_department(user, admin_dept):
+            raise PermissionDenied('Department Admins can only manage accounts in their own department.')
     if not user.is_active:
         raise ValidationError('Activate this user account before granting requester access.')
 
@@ -608,9 +700,12 @@ def grant_requester_to_user(admin, token, user_id, roll_number, course, branch, 
 def revoke_requester_from_user(admin, token, user_id):
     from inventory.models import Operation
     from .models import RequesterProfile
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
     user = get_user_model().objects.select_for_update().get(pk=user_id)
+    if admin_dept is not None:
+        if user.is_superuser or is_department_admin(user) or not user_belongs_to_department(user, admin_dept):
+            raise PermissionDenied('Department Admins can only manage accounts in their own department.')
     profile = RequesterProfile.objects.select_for_update().filter(user=user, is_deleted=False).first()
     if profile is None:
         raise ValidationError('This user does not have active requester access.')
@@ -635,14 +730,19 @@ def revoke_requester_from_user(admin, token, user_id):
 @transaction.atomic
 def grant_staff_to_user(admin, token, user_id, department, designation):
     from inventory.models import Department, Operation
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
     user = get_user_model().objects.select_for_update().get(pk=user_id)
+    if admin_dept is not None:
+        if user.is_superuser or is_department_admin(user) or not user_belongs_to_department(user, admin_dept):
+            raise PermissionDenied('Department Admins can only manage accounts in their own department.')
     if not user.is_active:
         raise ValidationError('Activate this user account before granting staff access.')
     dept = department if isinstance(department, Department) else Department.objects.filter(pk=department, is_active=True, is_deleted=False).first()
     if dept is None or dept.is_deleted or not dept.is_active:
         raise ValidationError('Select an active department.')
+    if admin_dept is not None and dept.pk != admin_dept:
+        raise PermissionDenied('Department Admins can only grant staff access for their own department.')
     designation = ' '.join((designation or '').split())[:120]
     if not designation:
         raise ValidationError('Enter a staff designation.')
@@ -686,9 +786,12 @@ def grant_staff_to_user(admin, token, user_id, department, designation):
 def revoke_staff_from_user(admin, token, user_id):
     from inventory.models import Operation
     from .models import RequesterProfile
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
     user = get_user_model().objects.select_for_update().get(pk=user_id)
+    if admin_dept is not None:
+        if is_department_admin(user) or not user_belongs_to_department(user, admin_dept):
+            raise PermissionDenied('You can only revoke staff access for regular staff in your own department.')
     if user.is_superuser or user.pk == admin.pk:
         raise ValidationError('Superadmin accounts cannot have staff access revoked here.')
     if not user.is_staff:
@@ -885,9 +988,12 @@ def force_logout_session(admin, token, session_id, current_session_key=''):
     from inventory.models import Operation
     from .models import UserSession
 
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
     us = UserSession.objects.select_for_update().select_related('user').filter(pk=session_id, is_deleted=False).first()
+    if us is not None and admin_dept is not None:
+        if us.user.is_superuser or is_department_admin(us.user) or not user_belongs_to_department(us.user, admin_dept):
+            raise PermissionDenied('You can only force logout users in your own department.')
     if us is None:
         raise ValidationError('Session record not found.')
     if current_session_key and us.session_key == current_session_key:
@@ -938,10 +1044,13 @@ def admin_reset_password(admin, token, user_id, mode='random', new_password='', 
     from inventory.models import Operation
     from .models import PasswordSecurity
 
-    require_superadmin(admin)
+    admin_dept = require_admin_or_dept_admin(admin)
     Operation.objects.create(token=token)
     User = get_user_model()
     target = User.objects.select_for_update().filter(pk=user_id).first()
+    if target is not None and admin_dept is not None:
+        if target.is_superuser or is_department_admin(target) or not user_belongs_to_department(target, admin_dept):
+            raise PermissionDenied('You can only reset passwords for users in your own department.')
     if target is None:
         raise ValidationError('User account not found.')
     if target.pk == admin.pk:
@@ -1035,3 +1144,64 @@ def complete_password_change(user, new_password1, new_password2, current_passwor
         details='User set a new password',
     )
     return user
+
+
+@transaction.atomic
+def create_department_admin_account(admin, department, admin_email='', admin_password=''):
+    from .models import PasswordSecurity
+    require_superadmin(admin)
+    raw_email = (admin_email or '').strip().lower()
+    if not raw_email:
+        slug = department.code.strip().lower().replace(' ', '_').replace('-', '_')
+        raw_email = f'dept_{slug}@iitbhilai.ac.in'
+    email = validate_institute_email(raw_email)
+    User = get_user_model()
+    if User.objects.filter(Q(email__iexact=email) | Q(username__iexact=email)).exists():
+        raise ValidationError(f'An account already exists for department admin email {email}.')
+
+    generated_pw = None
+    if (admin_password or '').strip():
+        chosen_pw = admin_password
+        must_change = False
+    else:
+        chosen_pw = generate_temp_password(12)
+        generated_pw = chosen_pw
+        must_change = True
+
+    full_name = f'{department.code} Department Admin'
+    user = User.objects.create_user(
+        username=email, email=email, first_name=full_name,
+        password=chosen_pw, is_staff=True, is_active=True,
+    )
+    profile = StaffProfile.objects.create(
+        user=user, full_name=full_name, email=email,
+        department=department, designation='Department Admin',
+        status=StaffProfile.Status.APPROVED, is_department_admin=True,
+        reviewed_by=admin, reviewed_at=timezone.now(),
+        review_notes='Auto-created with department',
+    )
+    if must_change:
+        PasswordSecurity.objects.update_or_create(
+            user=user,
+            defaults={
+                'must_change_password': True,
+                'temp_password_set_at': timezone.now(),
+                'temp_password_set_by': admin,
+                'password_changed_at': timezone.now(),
+            },
+        )
+    record_audit(
+        admin, 'admin', 'dept_admin_created',
+        target_type='user', target_id=user.pk,
+        target_label=f'{full_name} ({email})',
+        department=department,
+        details=f'Created Department Admin account for {department.code}',
+    )
+    return {
+        'user_id': user.pk,
+        'profile_id': profile.pk,
+        'name': full_name,
+        'email': email,
+        'temporary_password': generated_pw,
+        'must_change_password': must_change,
+    }

@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model, login, logout
 from django.core.exceptions import PermissionDenied, ValidationError as DjangoValidationError
 from django.core.paginator import Paginator
 from django.db import IntegrityError, OperationalError, transaction
-from django.db.models import F, Prefetch, Q, Sum
+from django.db.models import Exists, F, OuterRef, Prefetch, Q, Sum
 from django.forms.models import model_to_dict
 from django.http import HttpResponse
 from django.middleware.csrf import get_token
@@ -50,8 +50,9 @@ def user_data(user, session=None):
             'role': active_role,
             'available_roles': roles,
             'dual_role': len(roles) > 1,
-            'has_staff': any(r in ('staff', 'superadmin') for r in roles),
+            'has_staff': any(r in ('staff', 'dept_admin', 'superadmin') for r in roles),
             'has_requester': 'requester' in roles,
+            'is_dept_admin': account.is_department_admin(user),
             'department': profile.department_id if profile else None,
             'username': user.username, 'department_code': profile.department.code if profile else '',
             'designation': profile.designation if profile else '', 'roll': requester.roll_number if requester else '',
@@ -91,7 +92,9 @@ def event_data(e):
 
 def request_data(r):
     return {'id': r.pk, 'reference': r.reference, 'department': r.department_label, 'status': r.status, 'status_display': r.get_status_display(), 'cancelled_at':r.cancelled_at,
-            'created_at': r.created_at, 'notes': r.notes, 'staff_notes': r.staff_notes, 'handled_at': r.handled_at,
+            'created_at': r.created_at, 'notes': r.notes, 'expected_return_date': r.expected_return_date.isoformat() if r.expected_return_date else None,
+            'has_returnable': any(l.component.stock_type == 'reusable' for l in r.lines.all() if l.remaining_quantity > 0),
+            'staff_notes': r.staff_notes, 'handled_at': r.handled_at,
             'handled_by': (r.handled_by.get_full_name() or r.handled_by.username) if r.handled_by_id else '',
             'requester': {'name': r.requester.full_name, 'roll': r.requester.roll_number, 'email': r.requester.email,
                           'contact_number': r.requester.contact_number,
@@ -100,6 +103,7 @@ def request_data(r):
             'lines': [{'id': l.pk, 'component': l.component_id, 'item': l.component.name, 'barcode': l.component.barcode,
                        'department': str(l.component.department) if l.component.department_id else 'Unassigned', 'department_code': l.component.department.code if l.component.department_id else '',
                        'quantity': l.quantity, 'cancelled': l.cancelled_quantity, 'remaining': l.remaining_quantity,
+                       'stock_type': l.component.stock_type,
                        'available': l.component.available, 'unit': l.unit} for l in r.lines.all()],
             'cancellations': [{'id': c.pk, 'date': c.created_at, 'user': c.user.get_full_name() or c.user.username,
                               'lines': [{'item': x.line.component.name, 'quantity': x.quantity, 'unit': x.line.unit} for x in c.lines.all()]} for c in r.cancellations.all()]}
@@ -155,20 +159,52 @@ ACADEMIC = {'course', 'branch', 'specialization'}
 def catalog_form(kind, user, data=None, pk=None):
     if kind not in CATALOG:
         raise ValidationError('Unknown catalog resource.')
-    if kind in ACADEMIC or kind == 'department':
+    admin_dept = None
+    if kind == 'department':
         account.require_superadmin(user)
+    elif kind in ACADEMIC:
+        admin_dept = account.require_admin_or_dept_admin(user)
     else:
         staff_department_id(user)
+        admin_dept = account.dept_admin_department_id(user)
     model, cls = CATALOG[kind]
     if kind == 'component':
         qs = components_for(user)
     elif kind in ('department', 'item-type', 'category', 'sub-category', 'recipient', 'course', 'branch', 'specialization'):
         qs = model.objects.filter(is_deleted=False)
+        if admin_dept is not None:
+            if kind == 'category':
+                qs = qs.filter(department_id=admin_dept)
+            elif kind == 'sub-category':
+                qs = qs.filter(category__department_id=admin_dept)
+            elif kind == 'branch':
+                qs = qs.filter(department_id=admin_dept)
+            elif kind == 'specialization':
+                qs = qs.filter(academic_branch__department_id=admin_dept)
+            elif kind == 'course':
+                qs = qs.filter(branches__department_id=admin_dept).distinct()
     else:
         qs = model.objects.all()
     instance = get_object_or_404(qs, pk=pk) if pk else None
-    form = cls(data, instance=instance)
-    return scope_department_field(form, user) if kind == 'component' else form
+    if kind == 'department':
+        form = cls(data, instance=instance, is_create=(pk is None))
+    else:
+        form = cls(data, instance=instance)
+    if kind == 'component':
+        return scope_department_field(form, user)
+    if admin_dept is not None:
+        if kind in ('category', 'branch') and 'department' in form.fields:
+            form.fields['department'].queryset = Department.objects.filter(pk=admin_dept)
+            form.fields['department'].initial = admin_dept
+            form.fields['department'].disabled = True
+            form.fields['department'].required = False
+        elif kind == 'sub-category' and 'category' in form.fields:
+            form.fields['category'].queryset = Category.objects.filter(is_deleted=False, department_id=admin_dept)
+        elif kind == 'specialization' and 'academic_branch' in form.fields:
+            form.fields['academic_branch'].queryset = AcademicBranch.objects.filter(active=True, is_deleted=False, department_id=admin_dept)
+        elif kind == 'course' and 'branches' in form.fields:
+            form.fields['branches'].queryset = AcademicBranch.objects.filter(active=True, is_deleted=False, department_id=admin_dept)
+    return form
 
 
 def form_for(kind, user, data=None, pk=None):
@@ -177,12 +213,21 @@ def form_for(kind, user, data=None, pk=None):
     if kind == 'requester-signup':
         return af.RequesterSignupForm(data)
     if kind == 'requester-create':
-        account.require_superadmin(user)
-        return af.RequesterAdminCreateForm(data)
+        admin_dept = account.require_admin_or_dept_admin(user)
+        form = af.RequesterAdminCreateForm(data)
+        if admin_dept is not None and 'branch' in form.fields:
+            form.fields['branch'].queryset = AcademicBranch.objects.filter(active=True, is_deleted=False, department_id=admin_dept)
+        return form
     if kind == 'requester-edit':
-        account.require_superadmin(user)
-        profile = get_object_or_404(RequesterProfile.objects.filter(is_deleted=False), pk=pk)
-        return af.RequesterAdminEditForm(data, profile=profile)
+        admin_dept = account.require_admin_or_dept_admin(user)
+        rqs = RequesterProfile.objects.filter(is_deleted=False)
+        if admin_dept is not None:
+            rqs = rqs.filter(branch_option__department_id=admin_dept)
+        profile = get_object_or_404(rqs, pk=pk)
+        form = af.RequesterAdminEditForm(data, profile=profile)
+        if admin_dept is not None and 'branch' in form.fields:
+            form.fields['branch'].queryset = AcademicBranch.objects.filter(Q(active=True, is_deleted=False, department_id=admin_dept) | Q(pk=profile.branch_option_id))
+        return form
     if kind == 'login':
         return af.StaffAuthenticationForm(data=data)
     if kind == 'request-line':
@@ -195,6 +240,8 @@ def form_for(kind, user, data=None, pk=None):
         return af.StaffAssignmentForm(data, target_user=u, initial={'full_name': p.full_name if p else u.get_full_name(), 'email': u.email, 'department': p.department_id if p else None, 'designation': p.designation if p else ''})
     if kind in ('receive', 'issue', 'repair', 'return'):
         staff_department_id(user)
+        if kind in ('issue', 'return') and account.is_department_admin(user):
+            raise PermissionDenied('Department Admin accounts cannot issue or return items.')
         cls = {'receive': qf.ReceiptForm, 'issue': qf.IssueForm, 'repair': qf.RepairForm, 'return': qf.ReturnForm}[kind]
         form = cls(data)
         return scope_department_field(form, user) if kind != 'return' else form
@@ -291,6 +338,8 @@ class LoginView(PortalView):
             })
         if chosen == 'staff' and 'superadmin' in roles:
             active_role = 'superadmin'
+        elif chosen == 'staff' and 'dept_admin' in roles:
+            active_role = 'dept_admin'
         elif chosen in roles:
             active_role = chosen
         elif chosen:
@@ -339,11 +388,19 @@ class OptionsView(PortalView):
         departments = Department.objects.filter(is_active=True, is_deleted=False)
         if request.user.is_authenticated and request.user.is_staff:
             departments = departments_for(request.user)
+        cat_qs = Category.objects.filter(is_deleted=False)
+        sub_qs = SubCategory.objects.filter(is_deleted=False, category__is_deleted=False)
+        if request.user.is_authenticated:
+            da_dept = account.dept_admin_department_id(request.user)
+            if da_dept is not None:
+                cat_qs = cat_qs.filter(Q(department__isnull=True) | Q(department_id=da_dept))
+                sub_qs = sub_qs.filter(Q(category__department__isnull=True) | Q(category__department_id=da_dept))
         return Response({'departments': list(departments.values('id','name','code')),
+                         'categories': list(cat_qs.order_by('name').values('id','name','code')),
                          'courses': [{'id': c.pk, 'name': c.name, 'branches': list(c.branches.filter(active=True, is_deleted=False).values_list('pk',flat=True))} for c in Course.objects.filter(active=True, is_deleted=False)],
                          'branches': list(AcademicBranch.objects.filter(active=True, is_deleted=False).values('id','name','department_id')),
                          'specializations': list(Specialization.objects.filter(active=True, is_deleted=False, course__active=True, course__is_deleted=False, academic_branch__active=True, academic_branch__is_deleted=False).values('id','name','course_id','academic_branch_id')),
-                         'sub_categories': list(SubCategory.objects.filter(is_deleted=False, category__is_deleted=False).values('id','category_id','name','code'))})
+                         'sub_categories': list(sub_qs.order_by('name').values('id','category_id','name','code'))})
 
 
 class SchemaView(PortalView):
@@ -352,6 +409,18 @@ class SchemaView(PortalView):
         result={'fields': schema(form_for(kind, request.user, pk=pk))}
         if kind == 'assignment':
             result['subject']=get_object_or_404(get_user_model(),pk=pk).username
+        elif kind == 'request-line':
+            result['items'] = [
+                {
+                    'id': c.pk,
+                    'name': c.name,
+                    'barcode': c.barcode,
+                    'stock_type': c.stock_type,
+                    'stock_type_display': c.get_stock_type_display(),
+                    'department_code': c.department.code if c.department_id else 'Lab store',
+                }
+                for c in Component.objects.filter(available__gt=0, is_deleted=False).select_related('department', 'item_type').order_by('name', 'pk')
+            ]
         elif kind == 'receive':
             result['item_types'] = [
                 {'id': item_type.pk, 'name': item_type.name, 'barcode': item_type.barcode, 'stock_type': item_type.stock_type}
@@ -388,6 +457,20 @@ class SchemaView(PortalView):
                 .select_related('user', 'specialization')
                 .order_by('roll_number', 'full_name')
             ]
+            result['items'] = [
+                {
+                    'id': c.pk,
+                    'name': c.name,
+                    'barcode': c.barcode,
+                    'department': c.department_id,
+                    'department_code': c.department.code if c.department_id else 'Unassigned',
+                    'available': c.available,
+                    'unit': c.unit,
+                    'stock_type': c.stock_type,
+                    'stock_type_display': c.item_type.get_stock_type_display() if c.item_type_id else c.get_stock_type_display(),
+                }
+                for c in components_for(request.user).select_related('department', 'item_type').order_by('name', 'pk')
+            ]
         return Response(result)
 
 
@@ -413,7 +496,16 @@ class InventoryView(PortalView):
             cond = Q(name__icontains=q)|Q(category__name__icontains=q)|Q(sub_category__name__icontains=q)|Q(department__name__icontains=q)|Q(department__code__icontains=q)
             if q.upper().startswith('TYP-') and q[4:].isdigit(): cond |= Q(item_type_id=int(q[4:]))
             qs = qs.filter(cond)
-        if request.query_params.get('department','').isdigit(): qs = qs.filter(department_id=request.query_params['department'])
+        if request.query_params.get('department','').isdigit(): qs = qs.filter(department_id=int(request.query_params['department']))
+        if request.query_params.get('category','').isdigit(): qs = qs.filter(category_id=int(request.query_params['category']))
+        if request.query_params.get('sub_category','').isdigit(): qs = qs.filter(sub_category_id=int(request.query_params['sub_category']))
+        has_image = request.query_params.get('has_image', '').strip().lower()
+        if has_image in ('0', 'false', 'without', 'no', '1', 'true', 'with', 'yes'):
+            img_exists = ItemTypeImage.objects.filter(item_type_id=OuterRef('item_type_id'), is_deleted=False)
+            if has_image in ('0', 'false', 'without', 'no'):
+                qs = qs.filter(Q(item_type__isnull=True) | ~Exists(img_exists))
+            else:
+                qs = qs.filter(item_type__isnull=False).filter(Exists(img_exists))
         qs = apply_sort(request, qs, {
             'name': 'name', 'barcode': 'item_type_id', 'department': 'department__code',
             'category': 'category__name', 'sub_category': 'sub_category__name',
@@ -425,6 +517,8 @@ class InventoryView(PortalView):
 class StockActionView(PortalView):
     def post(self, request, action):
         if action not in ('receive','issue','repair','return'): raise ValidationError('Unknown stock action.')
+        if action in ('issue', 'return') and account.is_department_admin(request.user):
+            raise PermissionDenied('Department Admin accounts cannot issue or return items.')
         d = validate(lambda v: form_for(action,request.user,v),request.data)
         if action == 'receive':
             c = stock.receive(request.user, **d)
@@ -499,6 +593,13 @@ class CatalogView(PortalView):
     def get(self, request, kind, pk=None):
         form=catalog_form(kind,request.user,pk=pk)
         qs=components_for(request.user) if kind=='component' else form._meta.model.objects.filter(is_deleted=False)
+        admin_dept = account.dept_admin_department_id(request.user)
+        if admin_dept is not None:
+            if kind == 'category': qs = qs.filter(department_id=admin_dept)
+            elif kind == 'sub-category': qs = qs.filter(category__department_id=admin_dept)
+            elif kind == 'branch': qs = qs.filter(department_id=admin_dept)
+            elif kind == 'specialization': qs = qs.filter(academic_branch__department_id=admin_dept)
+            elif kind == 'course': qs = qs.filter(branches__department_id=admin_dept).distinct()
         def encode(x):
             data=model_to_dict(x)
             return {'id': x.pk, 'label': str(x), 'fields': {k: [v.pk for v in value] if isinstance(value,list) and value and hasattr(value[0],'pk') else value for k,value in data.items()}}
@@ -515,7 +616,15 @@ class CatalogView(PortalView):
         d=s.validated_data; obj=s.form.save(commit=False)
         if kind in ACADEMIC: account.save_education_option(request.user,d['token'],obj,branches=d.get('branches'))
         else: save_catalog(request.user,d['token'],obj)
-        return Response({'id':obj.pk,'label':str(obj)},status=200 if pk else 201)
+        resp = {'id': obj.pk, 'label': str(obj)}
+        if kind == 'department' and pk is None and d.get('create_dept_admin', True):
+            creds = account.create_department_admin_account(
+                request.user, obj,
+                admin_email=d.get('admin_email', ''),
+                admin_password=d.get('admin_password', ''),
+            )
+            resp['dept_admin'] = creds
+        return Response(resp, status=200 if pk else 201)
     def put(self, request, kind, pk):
         return self.post(request,kind,pk)
     def patch(self, request, kind, pk):
@@ -587,7 +696,7 @@ class RequestsView(PortalView):
         return Response(result)
     def post(self, request):
         s=RequestSerializer(data=request.data); s.is_valid(raise_exception=True); d=s.validated_data
-        r=requests.create_request(request.user,d['token'],[(l['component'],l['quantity']) for l in d['lines']],d['notes'])
+        r=requests.create_request(request.user,d['token'],[(l['component'],l['quantity']) for l in d['lines']],d['notes'],expected_return_date=d.get('expected_return_date'))
         return Response({'requests':[request_data(x) for x in getattr(r,'created_requests',[r])]},status=201)
 
 
@@ -616,8 +725,11 @@ class RequestActionView(PortalView):
 
 class StaffView(PortalView):
     def get(self, request):
-        account.require_superadmin(request.user)
-        qs=StaffProfile.objects.filter(is_deleted=False).select_related('user','department','reviewed_by').prefetch_related('account_actions__actor','user__groups')
+        admin_dept = account.require_admin_or_dept_admin(request.user)
+        base_qs=StaffProfile.objects.filter(is_deleted=False)
+        if admin_dept is not None:
+            base_qs=base_qs.filter(department_id=admin_dept)
+        qs=base_qs.select_related('user','department','reviewed_by').prefetch_related('account_actions__actor','user__groups')
         status=request.query_params.get('status','pending')
         if status=='inactive': qs=qs.filter(status='approved',user__is_active=False)
         elif status!='all': qs=qs.filter(status=status)
@@ -625,26 +737,29 @@ class StaffView(PortalView):
         if q: qs=qs.filter(Q(full_name__icontains=q)|Q(email__icontains=q)|Q(designation__icontains=q)|Q(department__name__icontains=q))
         def encode(p):
             return {'id':p.pk,'user_id':p.user_id,'name':p.full_name,'email':p.email,'department':str(p.department),'designation':p.designation,'department_title':p.department.name,
-                    'requested_at':p.requested_at,'status':p.status,'active':p.user.is_active,'superuser':p.user.is_superuser,
+                    'requested_at':p.requested_at,'status':p.status,'active':p.user.is_active,'superuser':p.user.is_superuser,'is_dept_admin':p.is_department_admin,
                     'has_reports':p.user.is_superuser or any(g.name==account.REPORTS_GROUP_NAME for g in p.user.groups.all()),
                     'has_requester':RequesterProfile.objects.filter(user_id=p.user_id, is_deleted=False).exists(),
                     'review_notes':p.review_notes,'reviewed_at':p.reviewed_at,'reviewed_by':(p.reviewed_by.get_full_name() or p.reviewed_by.username) if p.reviewed_by_id else '',
                     'history':[{'action':a.get_action_display(),'date':a.created_at,'notes':a.notes,'actor':(a.actor.get_full_name() or a.actor.username) if a.actor_id else 'Historical review'} for a in p.account_actions.all()]}
-        unassigned=get_user_model().objects.filter(is_staff=True,staff_profile__isnull=True,is_active=True)
+        unassigned=get_user_model().objects.none() if admin_dept is not None else get_user_model().objects.filter(is_staff=True,staff_profile__isnull=True,is_active=True)
         qs = apply_sort(request, qs, {
             'requested_at': 'requested_at', 'name': 'full_name', 'email': 'email',
             'department': 'department__code', 'designation': 'designation', 'status': 'status',
         }, 'requested_at', 'desc')
-        return Response({**page(request,qs,encode,10),'counts':{**{v:StaffProfile.objects.filter(is_deleted=False,status=v).count() for v in StaffProfile.Status.values},'departments':Department.objects.filter(is_deleted=False).count()},
-                         'active_count':StaffProfile.objects.filter(is_deleted=False,status='approved',user__is_active=True).count(),
-                         'inactive_count':StaffProfile.objects.filter(is_deleted=False,status='approved',user__is_active=False).count(),
+        dept_count = 1 if admin_dept is not None else Department.objects.filter(is_deleted=False).count()
+        return Response({**page(request,qs,encode,10),'counts':{**{v:base_qs.filter(status=v).count() for v in StaffProfile.Status.values},'departments':dept_count},
+                         'active_count':base_qs.filter(status='approved',user__is_active=True).count(),
+                         'inactive_count':base_qs.filter(status='approved',user__is_active=False).count(),
                          'unassigned':[{'id':u.pk,'name':u.get_full_name() or u.username,'username':u.username,'email':u.email,'active':u.is_active,'superuser':u.is_superuser} for u in unassigned]})
 
 
 class StaffActionView(PortalView):
     def post(self, request, pk, action):
-        account.require_superadmin(request.user)
-        get_object_or_404(StaffProfile,pk=pk)
+        admin_dept = account.require_admin_or_dept_admin(request.user)
+        profile = get_object_or_404(StaffProfile,pk=pk)
+        if admin_dept is not None and profile.department_id != admin_dept:
+            raise PermissionDenied('You can only manage staff accounts in your own department.')
         if action=='review':
             d=validate(af.StaffReviewForm,request.data)
             account.review_signup(request.user,pk,d['decision'],d['notes'])
@@ -688,13 +803,20 @@ class CatalogOverviewView(PortalView):
         recipients=Recipient.objects.filter(is_deleted=False).select_related('department')
         q=request.query_params.get('q','').strip()
         if q: recipients=recipients.filter(Q(identifier__icontains=q)|Q(full_name__icontains=q)|Q(email__icontains=q))
+        admin_dept = account.dept_admin_department_id(request.user)
         result={
             'summary':[{**component_data(c),'issued':c.issued_quantity,'low_stock':c.low_stock} for c in summary],
             'departments':list(departments_for(request.user).values('id','code','name','description')),
             'item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'stock_type':t.stock_type,'stock_type_display':t.get_stock_type_display(),'primary_image':(t.active_images[0].image.url if t.active_images else ''),'image_count':len(t.active_images)} for t in ItemType.objects.filter(is_active=True,is_deleted=False).prefetch_related(Prefetch('images', queryset=ItemTypeImage.objects.filter(is_deleted=False).order_by('sort_order','pk'), to_attr='active_images')).order_by('name','pk')],
             'archived_item_types':[{'id':t.pk,'name':t.name,'barcode':t.barcode,'deleted_at':t.deleted_at} for t in ItemType.objects.filter(is_deleted=True).order_by('-deleted_at','name')],
-            'categories':list(Category.objects.filter(is_deleted=False).values('id','name','code','description')),
-            'sub_categories':[{'id':s.pk,'category_id':s.category_id,'category_name':s.category.name,'name':s.name,'code':s.code,'description':s.description} for s in SubCategory.objects.filter(is_deleted=False,category__is_deleted=False).select_related('category')],
+            'categories':[
+                {'id':c.pk,'name':c.name,'code':c.code,'description':c.description,'department_id':c.department_id,'department_code':c.department.code if c.department_id else ''}
+                for c in (Category.objects.filter(is_deleted=False).filter(Q(department__isnull=True)|Q(department_id=admin_dept)) if admin_dept is not None else Category.objects.filter(is_deleted=False)).select_related('department')
+            ],
+            'sub_categories':[
+                {'id':s.pk,'category_id':s.category_id,'category_name':s.category.name,'category_department_id':s.category.department_id,'name':s.name,'code':s.code,'description':s.description}
+                for s in (SubCategory.objects.filter(is_deleted=False,category__is_deleted=False).filter(Q(category__department__isnull=True)|Q(category__department_id=admin_dept)) if admin_dept is not None else SubCategory.objects.filter(is_deleted=False,category__is_deleted=False)).select_related('category')
+            ],
             'recipients':page(request,apply_sort(request,recipients,{'identifier':'identifier','name':'full_name','email':'email','department':'department__code'},'identifier','asc'),lambda r:{'id':r.pk,'identifier':r.identifier,'name':r.full_name,'email':r.email,'department':r.department.code if r.department_id else '—'},10),
         }
         if request.user.is_superuser:
@@ -704,13 +826,20 @@ class CatalogOverviewView(PortalView):
                 branches=[{'id':b.pk,'name':b.name,'active':b.active,'department':b.department.name if b.department_id else 'Programme-specific / not assigned'} for b in AcademicBranch.objects.filter(is_deleted=False).select_related('department')],
                 specializations=[{'id':s.pk,'name':s.name,'course':s.course.name,'active':s.active and s.course.active and not s.course.is_deleted} for s in Specialization.objects.filter(is_deleted=False).select_related('course')],
             )
+        elif admin_dept is not None:
+            result.update(
+                courses=list(Course.objects.filter(is_deleted=False,branches__department_id=admin_dept).distinct().values('id','name','active')),
+                branches=[{'id':b.pk,'name':b.name,'active':b.active,'department':b.department.name if b.department_id else 'Programme-specific / not assigned'} for b in AcademicBranch.objects.filter(is_deleted=False,department_id=admin_dept).select_related('department')],
+                specializations=[{'id':s.pk,'name':s.name,'course':s.course.name,'active':s.active and s.course.active and not s.course.is_deleted} for s in Specialization.objects.filter(is_deleted=False,academic_branch__department_id=admin_dept).select_related('course')],
+            )
         return Response(result)
 
 
 class AuditLogView(PortalView):
     def get(self, request):
-        account.require_superadmin(request.user)
-        qs = AuditLog.objects.all()
+        admin_dept = account.require_admin_or_dept_admin(request.user)
+        base = AuditLog.objects.filter(department_id=admin_dept) if admin_dept is not None else AuditLog.objects.all()
+        qs = base
         category = request.query_params.get('category', 'all').strip()
         if category and category != 'all':
             qs = qs.filter(category=category)
@@ -731,8 +860,8 @@ class AuditLogView(PortalView):
                 | Q(details__icontains=q)
                 | Q(ip_address__icontains=q)
             )
-        counts = {c: AuditLog.objects.filter(category=c).count() for c in AuditLog.Category.values}
-        counts['all'] = AuditLog.objects.count()
+        counts = {c: base.filter(category=c).count() for c in AuditLog.Category.values}
+        counts['all'] = base.count()
         def encode(entry):
             return {
                 'id': entry.pk,
@@ -914,8 +1043,11 @@ def requester_data(p):
 
 class RequestersView(PortalView):
     def get(self, request, pk=None):
-        account.require_superadmin(request.user)
-        qs = RequesterProfile.objects.filter(is_deleted=False).select_related('user', 'course_option', 'branch_option', 'specialization').order_by('-created_at', '-pk')
+        admin_dept = account.require_admin_or_dept_admin(request.user)
+        base = RequesterProfile.objects.filter(is_deleted=False)
+        if admin_dept is not None:
+            base = base.filter(branch_option__department_id=admin_dept)
+        qs = base.select_related('user', 'course_option', 'branch_option', 'specialization').order_by('-created_at', '-pk')
         if pk is not None:
             return Response(requester_data(get_object_or_404(qs, pk=pk)))
         status_filter = request.query_params.get('status', 'all')
@@ -933,7 +1065,6 @@ class RequestersView(PortalView):
                 | Q(course__icontains=q)
                 | Q(branch__icontains=q)
             )
-        base = RequesterProfile.objects.filter(is_deleted=False)
         counts = {
             'all': base.count(),
             'active': base.filter(user__is_active=True).count(),
@@ -946,7 +1077,7 @@ class RequestersView(PortalView):
         return Response({**page(request, qs, requester_data, 10), 'counts': counts})
 
     def post(self, request):
-        account.require_superadmin(request.user)
+        account.require_admin_or_dept_admin(request.user)
         d = validate(lambda data: form_for('requester-create', request.user, data), request.data)
         profile = account.create_requester_by_admin(
             request.user, d['token'], d['full_name'], d['roll_number'], d['branch'],
@@ -956,7 +1087,7 @@ class RequestersView(PortalView):
         return Response(requester_data(profile), status=201)
 
     def patch(self, request, pk):
-        account.require_superadmin(request.user)
+        account.require_admin_or_dept_admin(request.user)
         d = validate(lambda data: form_for('requester-edit', request.user, data, pk), request.data)
         profile = account.update_requester(
             request.user, pk, d['token'], d['full_name'], d['roll_number'], d['branch'],
@@ -968,7 +1099,7 @@ class RequestersView(PortalView):
 
 class RequesterActionView(PortalView):
     def post(self, request, pk, action):
-        account.require_superadmin(request.user)
+        account.require_admin_or_dept_admin(request.user)
         if action not in ('activate', 'deactivate', 'delete'):
             raise ValidationError('Choose activate, deactivate, or delete.')
         token_raw = request.data.get('token')
@@ -995,7 +1126,7 @@ class RequesterLookupView(PortalView):
         ).select_related('component__item_type', 'component__department', 'issued_by').order_by('-issued_at', '-pk')[:50]
         return Response({
             **requester_data(p),
-            'can_edit': bool(request.user.is_superuser),
+            'can_edit': bool(request.user.is_superuser or (account.dept_admin_department_id(request.user) is not None and p.branch_option_id and p.branch_option.department_id == account.dept_admin_department_id(request.user))),
             'borrowings': [borrowing_data(b) for b in bqs],
         })
 
@@ -1128,29 +1259,36 @@ class SearchSuggestionsView(PortalView):
         user = request.user
         active_role = account.effective_role(user, request.session)
         is_super = active_role == 'superadmin' and bool(user.is_superuser)
-        is_staff = active_role in ('staff', 'superadmin') and bool(user.is_staff or user.is_superuser)
+        is_da = active_role == 'dept_admin' and account.is_department_admin(user)
+        da_dept = account.dept_admin_department_id(user) if is_da else None
+        is_staff = active_role in ('staff', 'dept_admin', 'superadmin') and bool(user.is_staff or user.is_superuser)
         results = []
         seen = set()
 
-        def push(kind, kind_label, value, label, sub='', href=''):
-            key = (kind, value.casefold(), href)
+        def push(kind, kind_label, value, label, sub='', href='', barcode='', available=None):
+            key = (kind, barcode or value.casefold(), href)
             if key in seen or len(results) >= 12:
                 return
             seen.add(key)
-            results.append({
+            row = {
                 'kind': kind,
                 'kind_label': kind_label,
                 'value': value,
                 'label': label,
                 'sub': sub,
                 'href': href,
-            })
+            }
+            if barcode:
+                row['barcode'] = barcode
+            if available is not None:
+                row['available'] = available
+            results.append(row)
 
         def want(*scopes):
             return scope == 'all' or scope in scopes
 
         # 1. Items / Components
-        if want('inventory', 'history', 'requests', 'catalog', 'reports', 'audit'):
+        if want('inventory', 'issue', 'history', 'requests', 'catalog', 'reports', 'audit'):
             if is_staff:
                 cqs = components_for(user)
             else:
@@ -1163,16 +1301,22 @@ class SearchSuggestionsView(PortalView):
             cond = Q(name__icontains=q) | Q(category__name__icontains=q) | Q(department__name__icontains=q) | Q(department__code__icontains=q)
             if q.upper().startswith('TYP-') and q[4:].isdigit():
                 cond |= Q(item_type_id=int(q[4:]))
-            for c in cqs.filter(cond).select_related('item_type', 'department', 'category').order_by('name')[:5]:
+            dept_filter = (request.query_params.get('department') or '').strip()
+            if scope == 'issue' and dept_filter.isdigit():
+                cqs = cqs.filter(department_id=int(dept_filter))
+            limit = 10 if scope == 'issue' else 5
+            for c in cqs.filter(cond).select_related('item_type', 'department', 'category').order_by('name')[:limit]:
                 dept = c.department.code if c.department_id else 'Unassigned'
                 push(
                     'item', 'Item', c.name, c.name,
                     f'{c.barcode} · {dept} · {c.available} {c.unit}',
                     f'/stock/{c.pk}/' if is_staff else '',
+                    barcode=c.barcode,
+                    available=c.available,
                 )
 
         # 2. Item types
-        if want('inventory', 'history', 'catalog', 'reports', 'audit'):
+        if want('inventory', 'issue', 'history', 'catalog', 'reports', 'audit'):
             tcond = Q(name__icontains=q) | Q(key__icontains=q)
             if q.upper().startswith('TYP-') and q[4:].isdigit():
                 tcond |= Q(pk=int(q[4:]))
@@ -1181,6 +1325,7 @@ class SearchSuggestionsView(PortalView):
                     'item_type', 'Item type', t.name, t.name,
                     f'{t.barcode} · {t.get_stock_type_display()}',
                     f'/catalog/item-type/{t.pk}/' if is_staff else '',
+                    barcode=t.barcode,
                 )
 
         # 3. Categories & Sub categories
@@ -1198,7 +1343,10 @@ class SearchSuggestionsView(PortalView):
 
         # 5. Requesters (staff & superadmin only)
         if is_staff and want('history', 'requests', 'requesters', 'reports', 'audit'):
-            rqs = RequesterProfile.objects.filter(is_deleted=False).filter(
+            rqs = RequesterProfile.objects.filter(is_deleted=False)
+            if is_da and da_dept is not None:
+                rqs = rqs.filter(branch_option__department_id=da_dept)
+            rqs = rqs.filter(
                 Q(full_name__icontains=q)
                 | Q(roll_number__icontains=q)
                 | Q(email__icontains=q)
@@ -1211,7 +1359,7 @@ class SearchSuggestionsView(PortalView):
                     'requester', 'Requester', r.roll_number if scope in ('history', 'requests', 'reports') else r.full_name,
                     f'{r.roll_number} — {r.full_name}',
                     f'{r.course} · {r.branch}' + (f' · {r.contact_number}' if r.contact_number else ''),
-                    f'/accounts/superadmin/requesters/{r.pk}/' if is_super else f'/requesters/{r.pk}/',
+                    f'/accounts/superadmin/requesters/{r.pk}/' if (is_super or is_da) else f'/requesters/{r.pk}/',
                 )
 
         # 6. Recipients (staff & superadmin only)
@@ -1221,24 +1369,30 @@ class SearchSuggestionsView(PortalView):
             ).order_by('full_name')[:4]:
                 push('recipient', 'Recipient', rec.identifier, f'{rec.identifier} — {rec.full_name}', rec.email, f'/catalog/recipient/{rec.pk}/')
 
-        # 7. Staff (superadmin only)
-        if is_super and want('staff', 'audit'):
-            sqs = StaffProfile.objects.filter(is_deleted=False).select_related('department').filter(
+        # 7. Staff (superadmin & dept admin)
+        if (is_super or is_da) and want('staff', 'audit'):
+            sqs = StaffProfile.objects.filter(is_deleted=False)
+            if is_da and da_dept is not None:
+                sqs = sqs.filter(department_id=da_dept)
+            sqs = sqs.select_related('department').filter(
                 Q(full_name__icontains=q) | Q(email__icontains=q) | Q(designation__icontains=q) | Q(department__name__icontains=q)
             ).order_by('full_name')[:5]
             for s in sqs:
                 push('staff', 'Staff', s.full_name, s.full_name, f'{s.designation} · {s.department.code} · {s.email}', f'/accounts/superadmin/staff/{s.user_id}/department/')
 
-        # 8. Courses / Branches (superadmin)
-        if is_super and want('requesters', 'reports', 'catalog'):
-            for co in Course.objects.filter(is_deleted=False, name__icontains=q).order_by('name')[:3]:
+        # 8. Courses / Branches (superadmin & dept admin)
+        if (is_super or is_da) and want('requesters', 'reports', 'catalog'):
+            co_qs = Course.objects.filter(is_deleted=False, branches__department_id=da_dept).distinct() if (is_da and da_dept is not None) else Course.objects.filter(is_deleted=False)
+            br_qs = AcademicBranch.objects.filter(is_deleted=False, department_id=da_dept) if (is_da and da_dept is not None) else AcademicBranch.objects.filter(is_deleted=False)
+            for co in co_qs.filter(name__icontains=q).order_by('name')[:3]:
                 push('course', 'Course', co.name, co.name, 'Active' if co.active else 'Inactive', f'/accounts/superadmin/education/course/{co.pk}/')
-            for br in AcademicBranch.objects.filter(is_deleted=False, name__icontains=q).order_by('name')[:3]:
+            for br in br_qs.filter(name__icontains=q).order_by('name')[:3]:
                 push('branch', 'Branch', br.name, br.name, 'Active' if br.active else 'Inactive', f'/accounts/superadmin/education/branch/{br.pk}/')
 
-        # 9. Audit targets/actions (superadmin only)
-        if is_super and want('audit'):
-            aqs = AuditLog.objects.filter(
+        # 9. Audit targets/actions (superadmin & dept admin)
+        if (is_super or is_da) and want('audit'):
+            aqs = AuditLog.objects.filter(department_id=da_dept) if (is_da and da_dept is not None) else AuditLog.objects.all()
+            aqs = aqs.filter(
                 Q(actor_name__icontains=q) | Q(action__icontains=q) | Q(target_label__icontains=q)
             ).order_by('-created_at')[:4]
             for a in aqs:
@@ -1272,6 +1426,8 @@ class SelectRoleView(PortalView):
         chosen = (request.data.get('role') or '').strip().lower()
         if chosen == 'staff' and 'superadmin' in roles:
             active_role = 'superadmin'
+        elif chosen == 'staff' and 'dept_admin' in roles:
+            active_role = 'dept_admin'
         elif chosen in roles:
             active_role = chosen
         else:
@@ -1291,6 +1447,8 @@ class SwitchRoleView(PortalView):
         chosen = (request.data.get('role') or '').strip().lower()
         if chosen == 'staff' and 'superadmin' in roles:
             active_role = 'superadmin'
+        elif chosen == 'staff' and 'dept_admin' in roles:
+            active_role = 'dept_admin'
         elif chosen in roles:
             active_role = chosen
         else:
@@ -1304,7 +1462,7 @@ class SwitchRoleView(PortalView):
 
 class UserRoleAccessView(PortalView):
     def post(self, request, user_id, action):
-        account.require_superadmin(request.user)
+        account.require_admin_or_dept_admin(request.user)
         token_raw = request.data.get('token')
         if not token_raw:
             raise ValidationError('Missing action token.')
@@ -1336,18 +1494,24 @@ class UserRoleAccessView(PortalView):
 
 class ActiveSessionsView(PortalView):
     def get(self, request):
-        account.require_superadmin(request.user)
+        admin_dept = account.require_admin_or_dept_admin(request.user)
         account.sync_expired_sessions()
         base = UserSession.objects.filter(ended_at__isnull=True, is_deleted=False).select_related('user')
+        if admin_dept is not None:
+            base = base.filter(
+                Q(user__staff_profile__department_id=admin_dept, user__staff_profile__is_deleted=False, user__staff_profile__is_department_admin=False)
+                | Q(user__requester_profile__branch_option__department_id=admin_dept, user__requester_profile__is_deleted=False)
+            ).filter(user__is_superuser=False).distinct()
         counts = {
             'all': base.count(),
             'superadmin': base.filter(active_role='superadmin').count(),
+            'dept_admin': base.filter(active_role='dept_admin').count(),
             'staff': base.filter(active_role='staff').count(),
             'requester': base.filter(active_role='requester').count(),
         }
         qs = base
         role = (request.query_params.get('role') or 'all').strip().lower()
-        if role in ('superadmin', 'staff', 'requester'):
+        if role in ('superadmin', 'dept_admin', 'staff', 'requester'):
             qs = qs.filter(active_role=role)
         q = (request.query_params.get('q') or '').strip()
         if q:
@@ -1387,7 +1551,7 @@ class ActiveSessionsView(PortalView):
 
 class ForceLogoutSessionView(PortalView):
     def post(self, request, pk):
-        account.require_superadmin(request.user)
+        account.require_admin_or_dept_admin(request.user)
         d = validate(cf.ActionForm, request.data)
         us = account.force_logout_session(request.user, d['token'], pk, current_session_key=request.session.session_key or '')
         return Response({'detail': f'{us.user.get_full_name() or us.user.username} has been signed out.'})
@@ -1395,7 +1559,7 @@ class ForceLogoutSessionView(PortalView):
 
 class AdminResetPasswordView(PortalView):
     def post(self, request, user_id):
-        account.require_superadmin(request.user)
+        account.require_admin_or_dept_admin(request.user)
         token_raw = request.data.get('token')
         if not token_raw:
             raise ValidationError('Missing action token.')
@@ -1473,7 +1637,7 @@ class SendTempPasswordEmailView(PortalView):
     def post(self, request, user_id):
         from inventory.services.emails import send_temp_password_email
         from inventory.models import EmailLog
-        account.require_superadmin(request.user)
+        account.require_admin_or_dept_admin(request.user)
         token_raw = request.data.get('token')
         temp_pw = request.data.get('temporary_password') or ''
         if not token_raw:
@@ -1481,6 +1645,7 @@ class SendTempPasswordEmailView(PortalView):
         if not temp_pw:
             raise ValidationError('Missing temporary password.')
         target = get_object_or_404(get_user_model(), pk=user_id)
+        account.require_can_manage_user(request.user, target)
         if not target.email:
             return Response({'detail': 'This user account has no email address.'}, status=400)
         if not account.must_change_password(target) or not target.check_password(temp_pw):
@@ -1500,3 +1665,38 @@ class SendTempPasswordEmailView(PortalView):
         if log.status == EmailLog.Status.SKIPPED:
             return Response({'status': 'skipped', 'email': log.recipient_email, 'detail': log.error or 'Email credentials are not configured.'}, status=502)
         return Response({'status': 'failed', 'email': log.recipient_email, 'detail': f'Email failed: {log.error}'}, status=502)
+
+
+class PendingRequestsNotificationView(PortalView):
+    def get(self, request):
+        active_role = account.effective_role(request.user, request.session)
+        if active_role == 'requester' or not (request.user.is_staff or request.user.is_superuser):
+            raise PermissionDenied('Notifications are available to staff and admins.')
+        qs = requests.requests_for(request.user).filter(status='pending')
+        count = qs.count()
+        latest_qs = (
+            qs.select_related('requester', 'department')
+            .prefetch_related('lines__component')
+            .order_by('-created_at', '-pk')[:5]
+        )
+        latest = []
+        for req in latest_qs:
+            lines = [l for l in req.lines.all() if l.remaining_quantity > 0]
+            if not lines:
+                summary = 'No remaining items'
+            elif len(lines) == 1:
+                summary = f'{lines[0].component.name} × {lines[0].remaining_quantity}'
+            else:
+                summary = f'{lines[0].component.name} × {lines[0].remaining_quantity} (+{len(lines) - 1} more)'
+            latest.append({
+                'id': req.pk,
+                'reference': req.reference,
+                'department': req.department_label,
+                'department_code': req.department.code if req.department_id else '',
+                'requester_name': req.requester.full_name,
+                'requester_roll': req.requester.roll_number,
+                'created_at': req.created_at,
+                'expected_return_date': req.expected_return_date.isoformat() if req.expected_return_date else None,
+                'item_summary': summary,
+            })
+        return Response({'count': count, 'latest': latest})
