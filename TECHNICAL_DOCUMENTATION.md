@@ -11,7 +11,7 @@
 The **IIT Bhilai Lab Inventory Management System** is a multi-department inventory, borrowing, requisition, reporting, and mobile barcode scanning platform built with a decoupled **React SPA** frontend, a **Django 5.2 + DRF** backend, and **PostgreSQL 17**.
 
 ```mermaid
-flowchart LR
+flowchart TD
     Browser["Web Browser (Desktop / Mobile)"] -->|HTTPS :7443| Nginx["Nginx Reverse Proxy + SPA Container\n(lab_inventory_rest-frontend-1)"]
     MobileApp["Lab Scanner Android App"] -->|HTTPS :7443/api/v1/*| Nginx
     Nginx -->|"Static SPA (/usr/share/nginx/html)"| SPA["React 19 + TypeScript + Vite"]
